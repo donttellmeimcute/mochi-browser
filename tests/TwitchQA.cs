@@ -1,5 +1,6 @@
 // Explicit opt-in test. Only rendered player status, playback timing and
-// aggregate counts are sampled. Do not interact with user accounts or chat.
+// aggregate counts are sampled. A separate opt-in can exercise the installed
+// filter with a temporary local label after observation. No accounts or chat.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -56,6 +57,7 @@ namespace Mochi {
 
         string observedChannel = "";
         bool livePlaylist;
+        static bool simulateLabel;
         const string StreamInfo=@"(() => {
             const v=[...document.querySelectorAll('video')].find(x=>!x.closest('.pbyp-player-instance') &&
                 x.closest('[data-a-target=video-player],.video-player,[data-test-selector=video-player],.persistent-player')) || document.querySelector('video');
@@ -81,19 +83,183 @@ namespace Mochi {
                 .some(el=>/^(live|en vivo|directo|en directo)$/i.test(el.textContent.trim()));
             const offline=signal('[data-a-target=channel-offline-content],[data-a-target=offline-channel-main-content]');
             const cover=document.querySelector('[data-mochi-break=twitch]');
-            const box=v?.getBoundingClientRect(), rect=cover?.getBoundingClientRect();
-            const covered=!!(box && rect && visible(cover) && rect.left<=box.left+1 && rect.top<=box.top+1 &&
-                rect.right>=box.right-1 && rect.bottom>=box.bottom-1 &&
-                document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)===cover);
+            // Exclude scrollbars and the part of the video outside a
+            // scrollport. Clip the video and the mask independently so a
+            // clipped mask cannot make an exposed video look protected.
+            function visibleBox(el) {
+                if(!el) return null;
+                const b=el.getBoundingClientRect();
+                let left=Math.max(0,b.left),top=Math.max(0,b.top);
+                let right=Math.min(document.documentElement.clientWidth,b.right);
+                let bottom=Math.min(document.documentElement.clientHeight,b.bottom);
+                for(let p=el.parentElement;p && p!==document.documentElement;p=p.parentElement) {
+                    const s=getComputedStyle(p);
+                    if(s.display==='contents' || s.display==='inline') continue;
+                    if(s.opacity==='0' || s.visibility==='hidden' || s.display==='none') return null;
+                    const clipX=s.overflowX!=='visible',clipY=s.overflowY!=='visible';
+                    if(!clipX && !clipY) continue;
+                    const r=p.getBoundingClientRect();
+                    if(clipX) {left=Math.max(left,r.left);right=Math.min(right,r.right);}
+                    if(clipY) {top=Math.max(top,r.top);bottom=Math.min(bottom,r.bottom);}
+                }
+                return {left,top,right,bottom};
+            }
+            const box=cover && visibleBox(v),rect=visibleBox(cover);
+            // A site dialog may legitimately sit over the masked video. Inspect
+            // what is actually above each point. Never close a consent dialog,
+            // and never accept a missing mask, exposed video or ad controls.
+            let directHits=0, dialogHits=0;
+            const protectedPoint=([x,y])=>{
+                const l=Math.max(0,box.left), t=Math.max(0,box.top);
+                const w=Math.min(innerWidth,box.right)-l, h=Math.min(innerHeight,box.bottom)-t;
+                if(w<=0 || h<=0) return false;
+                const layers=document.elementsFromPoint(l+w*x,t+h*y);
+                const index=layers.indexOf(cover);
+                if(index<0) return false;
+                if(index===0) {directHits++;return true;}
+                if(!layers.slice(0,index).every(el=>{
+                    const dialog=el.closest('[role=dialog],[aria-modal=true]');
+                    return dialog && !cover.parentElement.contains(dialog) &&
+                        !dialog.querySelector('video,audio,iframe,[data-a-target=video-ad-label],[data-a-target=video-ad-countdown]');
+                })) return false;
+                dialogHits++;
+                return true;
+            };
+            const covered=!!(box && rect && visible(cover) && getComputedStyle(cover).opacity==='1' &&
+                getComputedStyle(cover).backgroundColor==='rgb(38, 23, 37)' && cover.parentElement.contains(v) &&
+                rect.left<=box.left+1 && rect.top<=box.top+1 && rect.right>=box.right-1 && rect.bottom>=box.bottom-1 &&
+                [[.5,.5],[.03,.03],[.97,.03],[.03,.97],[.97,.97]].every(protectedPoint) && directHits>0);
             const silent=!!(v && v.muted && [...(cover?.parentElement||player||document).querySelectorAll('video,audio')].every(m=>m.muted));
             return {player:!!player, channel, video:visible(v), paused:v?.paused, ready:v?.readyState,
                 frames:quality?.totalVideoFrames || 0,dropped:quality?.droppedVideoFrames || 0,
                 seconds:v?.currentTime, width:v?.videoWidth, height:v?.videoHeight,
                 direct:v?.duration===Infinity, timer, audience, badge, offline,
                 adPlaying:adLabel||display||adText||adButton, display, adLabel, adText, adButton, seenSignals,
-                mediaMuted:!!v?.muted || v?.volume===0, covered, silent, hasCover:!!cover,
+                mediaMuted:!!v?.muted || v?.volume===0, muted:!!v?.muted, covered, silent, hasCover:!!cover,
+                probe:!!player?.querySelector('[data-mochi-test-label]'),directHits,dialogHits,
+                area:box && [box.left,box.top,box.right,box.bottom],
+                countdown:!!cover?.shadowRoot?.textContent.includes('0:17'),
                 errorMessage:visible(msg)?msg.innerText?.trim().slice(0,160):null};
         })()";
+
+        // Exercise the script installed at document start on the real player
+        // tree. Only the label is synthetic. Keep the resulting samples out
+        // of the measurements of Twitch's own advertising.
+        const string ProbeGeometry=@"(() => {
+            const mark = document.querySelector('[data-mochi-test-label]');
+            const cover = document.querySelector('[data-mochi-break=twitch]');
+            function bounds(el) {
+                if (!el) return null;
+                const r=el.getBoundingClientRect();
+                return [r.left,r.top,r.width,r.height].map(n=>Math.round(n*10)/10);
+            }
+            function layers(m) {
+                const box=m.getBoundingClientRect();
+                const hit=document.elementsFromPoint(box.x+box.width/2,box.y+box.height/2);
+                return hit.slice(0,10).map(el=>{
+                    const raw=el.getAttribute('data-a-target') || el.getAttribute('data-test-selector') || '';
+                    const role=el.getAttribute('role') || '';
+                    return [el.localName,/^[a-z-]{1,60}$/.test(raw)?raw:'',/^[a-z]{1,20}$/.test(role)?role:'',
+                        bounds(el),el===cover,!!mark?.parentElement.contains(el),getComputedStyle(el).opacity,
+                        getComputedStyle(el).zIndex,!!el.closest('[role=dialog],[aria-modal=true]')];
+                });
+            }
+            const photo=cover?.getBoundingClientRect();
+            const top=photo && document.elementFromPoint(photo.x+photo.width/2,photo.y+photo.height/2);
+            const dialog=top?.closest('[role=dialog],[aria-modal=true]');
+            const note=(dialog?.innerText||'').slice(0,2000);
+            const points=photo && [[.5,.5],[.03,.03],[.97,.03],[.03,.97],[.97,.97]].map(([x,y])=>{
+                const all=document.elementsFromPoint(photo.left+x*photo.width,
+                    photo.top+y*(Math.min(innerHeight,photo.bottom)-photo.top));
+                const i=all.indexOf(cover);
+                return [i,all.slice(0,Math.max(0,i)).every(el=>!!el.closest('[role=dialog],[aria-modal=true]'))];
+            });
+            return {viewport:[innerWidth,innerHeight],notice:bounds(mark),root:bounds(mark?.parentElement),
+              points,bg:cover && getComputedStyle(cover).backgroundColor,opacity:cover&&getComputedStyle(cover).opacity,
+              dialog:bounds(dialog),mediaInside:dialog?.querySelectorAll('video,audio').length,
+              labelInside:dialog?.querySelectorAll('[data-a-target=video-ad-label],[data-a-target=video-ad-countdown]').length,
+              prompts:{login:/sign up|log in|inicia sesi|reg.strate/i.test(note),
+                consent:/consent|cookie|privacidad|privacy/i.test(note),follow:/follow|seguir|sigue/i.test(note),
+                notice:/commercial|advertisement|ad break|anuncio|publicidad/i.test(note),
+                content:/audiences|mature|madur|contenido|sensitive|content/i.test(note)},
+              mask:bounds(cover),topmost:cover?.parentElement===mark?.parentElement,
+              gates:[...(mark?.parentElement.querySelectorAll('[role=dialog],[data-a-target=player-error-message],[data-a-target=player-overlay-content-gate]')||[])]
+                .slice(0,6).map(bounds),
+              media:[...document.querySelectorAll('video,audio')].slice(0,8).map(m=>{
+                const r=m.getBoundingClientRect();
+                const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+                return {video:m.localName==='video',box:bounds(m),paused:m.paused,muted:m.muted,ready:m.readyState,
+                  underLabel:mark?.parentElement.contains(m),underMask:cover?.parentElement.contains(m),
+                  hit:hit===cover,offscreen:!hit,picture:!!m.closest('.pbyp-player-instance'),
+                  layers:hit===cover?[]:layers(m)};
+              })};
+        })()";
+        async Task ProbeLabel(Surface page, string channel, int index) {
+            var web = page.Web;
+            Require(web.Profile.IsInPrivateModeEnabled && web.IsMuted,"private muted label probe");
+            var before = core.Json.Deserialize<StreamState>(await web.ExecuteScriptAsync(StreamInfo));
+            Require(before!=null && before.channel==channel && before.video && !before.paused &&
+                before.ready>=2 && !before.adPlaying && !before.hasCover && !before.probe, "clean live player for probe");
+            const string add = @"(() => {
+                if (location.origin!=='https://www.twitch.tv' || !/^\/[a-z0-9_]{3,25}\/?$/i.test(location.pathname)
+                    || document.querySelector('[data-mochi-test-label],[data-mochi-break]')) return false;
+                const v=[...document.querySelectorAll('video')].find(x=>!x.paused && x.videoWidth &&
+                    x.getClientRects().length && !x.closest('.pbyp-player-instance'));
+                const root=v?.closest('[data-a-target=video-player],[data-test-selector=video-player]') ||
+                    v?.closest('.video-player,.persistent-player');
+                if (!root) return false;
+                const label=document.createElement('span');
+                label.setAttribute('data-mochi-test-label','local');
+                label.style.cssText='position:absolute;top:4px;left:4px;z-index:5;color:white;background:#16131e;pointer-events:none';
+                label.textContent='Prueba local · Podrás ver el directo justo después de esta pausa publicitaria. Anuncio (0:17)';
+                root.appendChild(label);
+                setTimeout(()=>label.remove(),6000);
+                return true;
+            })()";
+            int checkedSamples=0, directHits=0, dialogHits=0;
+            bool progressing=false;
+            double firstCover=0;
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            Require(await web.ExecuteScriptAsync(add)=="true","insert local label, no media changes");
+            Task<string> cleanup;
+            try {
+                for(int i=0;i<20;i++) {
+                    await Task.Delay(100);
+                    var s=core.Json.Deserialize<StreamState>(await web.ExecuteScriptAsync(StreamInfo));
+                    Require(s!=null && s.channel==channel && s.probe && s.adPlaying, "local label present in live player");
+                    if (checkedSamples==0 && !s.hasCover && timer.ElapsedMilliseconds<400) continue;
+                    if (!s.covered || !s.silent || !s.countdown || !s.muted) {
+                        Log("Label flags "+core.Json.Serialize(new {s.covered,s.silent,s.countdown,s.muted,s.hasCover,
+                            s.directHits,s.dialogHits,s.area}));
+                        Log("Label geometry "+await web.ExecuteScriptAsync(ProbeGeometry));
+                    }
+                    Require(s.covered && s.silent && s.countdown && s.muted,"local label covered and muted");
+                    directHits+=s.directHits;
+                    dialogHits+=s.dialogHits;
+                    if(checkedSamples++==0) firstCover=timer.ElapsedMilliseconds;
+                    progressing=s.frames>before.frames && s.seconds>before.seconds+.65 && !s.paused;
+                    if(checkedSamples>=10 && progressing) break;
+                }
+            } finally {
+                cleanup=web.ExecuteScriptAsync("document.querySelector('[data-mochi-test-label=local]')?.remove(); true");
+            }
+            await cleanup;
+            Require(checkedSamples>=10 && progressing,"live frames progressed behind synthetic break");
+            StreamState after=null;
+            for(int i=0;i<35;i++) {
+                await Task.Delay(100);
+                after=core.Json.Deserialize<StreamState>(await web.ExecuteScriptAsync(StreamInfo));
+                if(after!=null && after.channel==channel && !after.probe && !after.hasCover && !after.adPlaying &&
+                    after.video && !after.paused && after.muted==before.muted &&
+                    after.frames>before.frames && after.seconds>before.seconds+1.4) break;
+                after=null;
+            }
+            Require(after!=null,"live frames and previous mute state restored");
+            string path=Path.Combine(folder,"probe-"+index+".json");
+            File.WriteAllText(path,core.Json.Serialize(new {synthetic=true,checkedSamples,directHits,dialogHits,firstCoverMs=firstCover,
+                originallyMuted=before.muted,restoredMuted=after.muted,frames=after.frames-before.frames,
+                advance=Math.Round(after.seconds-before.seconds,3),ok=true}));
+        }
 
         sealed class StreamResult {
             public string channel {get;set;}
@@ -256,7 +422,10 @@ namespace Mochi {
                 File.WriteAllText(Path.Combine(folder,"twitch.json"),core.Json.Serialize(results));
                 if (result.exposedSamples!=0 || result.unexpectedCovers!=0 ||
                     (result.live || result.adSamples>0) && !result.complete) Environment.ExitCode=2;
-                if (result.complete) count++;
+                if (result.complete) {
+                    count++;
+                    if (simulateLabel) await ProbeLabel(page,channel,count);
+                }
                 if (count>=required) break;
             }
             if (count<required) Environment.ExitCode=2;
@@ -276,6 +445,12 @@ namespace Mochi {
             public int height {get;set;}
             public bool adPlaying {get;set;}
             public bool hasCover {get;set;}
+            public bool muted {get;set;}
+            public bool probe {get;set;}
+            public int directHits {get;set;}
+            public int dialogHits {get;set;}
+            public double[] area {get;set;}
+            public bool countdown {get;set;}
             public bool covered {get;set;}
             public bool silent {get;set;}
             public bool display {get;set;}

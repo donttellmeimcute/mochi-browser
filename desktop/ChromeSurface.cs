@@ -51,8 +51,17 @@ namespace Mochi {
             BackColor = C(0xFFF1F6);
             TabStop = true;
             Dock = DockStyle.Fill;
+            BrowserWindow.Timing("decode");
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("atlas.png"))
-            using (var image = new Bitmap(stream)) atlas = new Bitmap(image);
+            using (var image = new Bitmap(stream)) {
+                // GDI+ blends premultiplied pixels directly for every icon.
+                atlas = new Bitmap(image.Width,image.Height,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                using (var paint = Graphics.FromImage(atlas)) {
+                    paint.CompositingMode = CompositingMode.SourceCopy;
+                    paint.DrawImageUnscaled(image,0,0);
+                }
+            }
+            BrowserWindow.Timing("decoded");
             Configure(address, "Buscar o escribir una dirección", 0xFFF0F6);
             Configure(search, "Busca en la web o escribe una URL", White);
             Controls.Add(scroll);
@@ -173,6 +182,7 @@ namespace Mochi {
             var g = e.Graphics;
             g.Clear(C(Cream));
             if (state == null) return;
+            BrowserWindow.Timing("paint");
             g.ScaleTransform(scale,scale);
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -182,7 +192,9 @@ namespace Mochi {
                 var saved = g.Save();
                 g.SetClip(new Rectangle(0,98,W+2,Math.Max(0,H-96)), CombineMode.Intersect);
                 BackgroundGrid(g);
+                BrowserWindow.Timing("grid");
                 if (sheet.name != "") DrawPanel(g); else DrawHome(g);
+                BrowserWindow.Timing("content");
                 g.Restore(saved);
             } else if (state.Current.loading) {
                 TextAt(g, "Cargando…", 0, H/2, W, 32, 16, Muted, false, true);
@@ -194,6 +206,7 @@ namespace Mochi {
                 TextAt(g,notice,(W-w)/2+14,6,w-28,34,14,White,false,true);
             }
             FrameCount++;
+            BrowserWindow.Timing("painted");
         }
         static GraphicsPath Path(float x, float y, float w, float h, float radius) {
             var p = new GraphicsPath();

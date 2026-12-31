@@ -98,6 +98,16 @@ python tests/twitch.py --exe build/qa/MochiQA.exe --seconds 55 --count 10
 
 Las dos primeras órdenes compilan y prueban el script incluido en el ejecutable con una señal de vídeo sintética y audio silencioso en bucle. La prueba controla el texto del reproductor y comprueba cobertura, estado de sonido, avance, ampliación de la imagen secundaria y recuperación. La tercera orden abre Twitch en Internet y mantiene la misma pestaña privada. Si Twitch no envía una pausa, solo sirve para medir la continuidad de reproducción y detectar coberturas indebidas.
 
+Para probar el filtro sobre la estructura del reproductor de Twitch con el canal que elijas, puedes añadir `--simulate-label`. Por ejemplo, si el canal está emitiendo, ejecuta
+
+```powershell
+python tests/twitch.py --exe build/qa/MochiQA.exe --seconds 35 --count 1 --channels crittervision --simulate-label
+```
+
+Al terminar la observación del directo, el programa de pruebas añade un rótulo local con `Anuncio (0:17)` al reproductor. El filtro que ya está instalado en la página debe cubrir el vídeo, silenciarlo y conservar el temporizador. Se exige que los fotogramas sigan avanzando y que se recupere el estado de sonido inicial al retirar el rótulo. Los resultados de esta simulación se guardan en `probe-*.json` y quedan fuera de las cuentas de anuncios observados. El programa de distribución no contiene este diagnóstico.
+
+En cada muestra se comprueba el centro y cuatro puntos cercanos a las esquinas de la parte visible del vídeo. Se calculan por separado las zonas visibles del vídeo y de la cubierta. `directHits` cuenta los puntos donde la cubierta está delante de todo. `dialogHits` cuenta los que tienen encima un diálogo del sitio sin medios ni controles de anuncios, con la cubierta aún por delante del vídeo. La prueba deja los diálogos abiertos. `firstCoverMs` mide hasta la primera muestra protegida, así que incluye el intervalo de sondeo.
+
 Las pruebas de los clientes móviles, Mac y Linux usan la ruta local `/twitch-break?manual` para ensayar el mismo archivo de protección en una página de prueba. El sitio simulado se pasa como parámetro dentro de la página. La aplicación publicada nunca considera que el servidor de pruebas sea Twitch.
 
 La página `/eme` consulta la API de contenido cifrado desde el servidor de pruebas. Rechaza identificadores distintivos y estado persistente. Las consultas se limitan a AVC y VP9 y no crean claves, sesiones de reproducción ni solicitudes de licencia. El resultado de una configuración web no equivale a una certificación L1.

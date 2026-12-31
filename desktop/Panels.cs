@@ -85,7 +85,10 @@ namespace Mochi {
         }
         void PanelRow(Graphics g, Row row, int x,int y,int w,int h) {
             if (row.style=="heading") {
-                TextAt(g,row.title,x,y+9,w,h-10,15,Pink,true);
+                var heading = row.title.StartsWith("Mochi 0.", StringComparison.Ordinal)
+                    ? "Mochi " + typeof(ChromeSurface).Assembly.GetName().Version.ToString(3)
+                    : row.title;
+                TextAt(g,heading,x,y+9,w,h-10,15,Pink,true);
                 return;
             }
             if (row.style=="stats") {

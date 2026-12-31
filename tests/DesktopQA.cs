@@ -41,7 +41,9 @@ namespace Mochi {
         static long started;
         static readonly Dictionary<string, long> timings = new Dictionary<string, long>();
         static void Measure(string stage) {
-            if (!timings.ContainsKey(stage)) timings[stage] = Stopwatch.GetTimestamp();
+            lock (timings) {
+                if (!timings.ContainsKey(stage)) timings[stage] = Stopwatch.GetTimestamp();
+            }
         }
         static string TestProfile(string[] args) {
             folder = Path.GetFullPath(args[0]);
@@ -58,6 +60,7 @@ namespace Mochi {
                 if (args.Length > 3) channelNames = args[3].Split(',');
                 if (args.Length > 4) required = Int32.Parse(args[4]);
                 if (args.Length > 5) observationSeconds = Math.Max(30, Math.Min(600, Int32.Parse(args[5])));
+                simulateLabel = args.Length > 6 && args[6] == "simular-rotulo";
             }
             Directory.CreateDirectory(folder);
             return Path.Combine(folder, "profile");

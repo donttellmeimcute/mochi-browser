@@ -2,18 +2,22 @@
 from hashlib import sha256
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+import argparse
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "out/Mochi"
 DIST = ROOT / "dist"
-VERSION = re.search(r'version:\s*"([0-9.]+)"', (ROOT / "package.blood").read_text()).group(1)
+# The platform application and shared Blood package have independent versions.
+VERSION = re.search(r'<assemblyIdentity version="([0-9]+\.[0-9]+\.[0-9]+)\.0"',
+                    (ROOT / "desktop/app.manifest").read_text(encoding="utf8")).group(1)
 BINARY = {"Mochi.exe", "cb.exe", "mochi_core.dll", "WebView2Loader.dll",
           "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll"}
 COMMON = {"README.md", "LICENSE", "THIRD_PARTY.md"}
 TOP = COMMON | {".gitattributes", ".gitignore", "AGENTS.md", "main.blood", "package.blood"}
 SOURCE = {"src": {"blood"}, "desktop": {"cs", "manifest", "png", "js"},
-          "tests": {"cs", "py", "js", "json", "mp4", "swift", "md", "html"}, "tools": {"py", "ps1", "html", "sh"}}
+          "tests": {"cs", "py", "js", "cjs", "json", "mp4", "swift", "md", "html", "yml", "java"},
+          "tools": {"py", "ps1", "html", "sh"}}
 SHARED = {"docs": {"md", "png", "json", "html"}, "licenses": {"md", "txt", ""}}
 ASSETS = {"assets": {"csv", "txt", "dat"}}
 
@@ -31,8 +35,8 @@ def contents(base, tree):
     return result
 
 
-def pack(label, prefix, base, names):
-    archive = DIST / f"Mochi-{VERSION}-{label}.zip"
+def pack(label, prefix, base, names, dist=DIST):
+    archive = dist / f"Mochi-{VERSION}-{label}.zip"
     stage = archive.with_suffix(".zip.part")
     with ZipFile(stage, "w") as output:
         for name in sorted(names):
@@ -53,7 +57,21 @@ def pack(label, prefix, base, names):
 
 
 def main():
-    DIST.mkdir(exist_ok=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--app", type=Path, default=APP)
+    parser.add_argument("--dist", type=Path, default=DIST)
+    args = parser.parse_args()
+    app, dist = args.app.resolve(strict=True), args.dist.resolve()
+    dist.mkdir(exist_ok=True, parents=True)
+    window = (ROOT / "desktop/Window.cs").read_text(encoding="utf8")
+    if f'AssemblyFileVersion("{VERSION}.0")' not in window:
+        raise ValueError("The manifest and Windows file version do not match")
+    # The PE version resource is UTF-16LE. Reject an older executable or the
+    # diagnostic build even if the filename was changed.
+    binary = (app / "Mochi.exe").read_bytes()
+    if ((VERSION + ".0").encode("utf-16-le") not in binary
+            or (VERSION + "-qa").encode("utf-16-le") in binary):
+        raise ValueError("Rebuild the release executable before packaging")
     shared = COMMON | contents(ROOT, SHARED)
     assets = contents(ROOT, ASSETS)
     if not {"docs/inicio.png", "docs/PRUEBAS.md", "docs/PORTING.md"} <= shared:
@@ -62,18 +80,18 @@ def main():
     files.update({path: path.removeprefix("assets/") for path in assets})
     files["licenses/WEBVIEW2-LICENSE.txt"] = "WEBVIEW2-LICENSE.txt"
     for source, target in files.items():
-        if (ROOT / source).read_bytes() != (APP / target).read_bytes():
+        if (ROOT / source).read_bytes() != (app / target).read_bytes():
             raise ValueError(f"Rebuild before packaging: {source} differs from {target}")
-    if (APP / "mochi_core.dll").read_bytes() != (ROOT / "build/mochi_core.dll").read_bytes():
+    if (app / "mochi_core.dll").read_bytes() != (ROOT / "build/mochi_core.dll").read_bytes():
         raise ValueError("Native DLL changed after the desktop build")
     app_names = shared | set(files.values()) | BINARY
     # The Windows source kit deliberately excludes generated projects, signing
     # materials and compiled files from the other operating systems. The complete
     # multi-platform tree is distributed by GitHub from the matching tag.
     source_names = TOP | shared | assets | contents(ROOT, SOURCE)
-    hashes = [pack("windows-x64", "Mochi", APP, app_names),
-              pack("fuentes", "chromium-blood", ROOT, source_names)]
-    (DIST / "SHA256SUMS.txt").write_text("\n".join(hashes) + "\n", encoding="ascii", newline="\n")
+    hashes = [pack("windows-x64", "Mochi", app, app_names, dist),
+              pack("fuentes", "chromium-blood", ROOT, source_names, dist)]
+    (dist / "SHA256SUMS.txt").write_text("\n".join(hashes) + "\n", encoding="ascii", newline="\n")
     print(*hashes, sep="\n")
 
 

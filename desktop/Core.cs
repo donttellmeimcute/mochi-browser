@@ -1,11 +1,76 @@
 // Windows ABI adapter. The decisions and browser state live in mochi_core.dll (Blood).
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
 namespace Mochi {
+    // Build the filter index while WinForms creates the window. A Blood handle
+    // is thread-local, so all its calls, including disposal, stay on its owner.
+    // The UI still waits for every protection decision before releasing a URL.
+    internal sealed class EngineLoop : IDisposable {
+        readonly BlockingCollection<Action<BloodCore>> calls = new BlockingCollection<Action<BloodCore>>();
+        readonly TaskCompletionSource<bool> started = new TaskCompletionSource<bool>();
+        readonly Thread owner;
+        JavaScriptSerializer json;
+        internal JavaScriptSerializer Json {
+            get { return json ?? (json = new JavaScriptSerializer { MaxJsonLength = 16777216 }); }
+        }
+
+        internal EngineLoop(string folder) {
+            owner = new Thread(() => Serve(folder)) { IsBackground = true, Name = "Mochi Blood" };
+            owner.Start();
+        }
+        void Serve(string folder) {
+            BloodCore engine;
+            try {
+                Directory.CreateDirectory(folder);
+                engine = new BloodCore(folder);
+            } catch (Exception error) {
+                started.SetException(error);
+                return;
+            }
+            using (engine) {
+                BrowserWindow.Timing("indexed");
+                started.SetResult(true);
+                foreach (var call in calls.GetConsumingEnumerable()) call(engine);
+            }
+        }
+        internal void WaitForStartup() {
+            started.Task.GetAwaiter().GetResult();
+        }
+        T Request<T>(Func<BloodCore,T> operation) {
+            WaitForStartup();
+            var response = new TaskCompletionSource<T>();
+            calls.Add(engine => {
+                try { response.SetResult(operation(engine)); }
+                catch (Exception error) { response.SetException(error); }
+            });
+            return response.Task.GetAwaiter().GetResult();
+        }
+        internal Reply Event(string cmd, ulong id, string value) {
+            return Request(engine => engine.Event(cmd,id,value));
+        }
+        internal bool Block(ulong tab, string address, int context) {
+            return Request(engine => engine.Block(tab,address,context));
+        }
+        internal string Reader(string html) {
+            return Request(engine => engine.Reader(html));
+        }
+        internal void Save() {
+            Request(engine => { engine.Save(); return true; });
+        }
+        public void Dispose() {
+            calls.CompleteAdding();
+            owner.Join();
+            calls.Dispose();
+        }
+    }
+
     internal sealed class BloodCore : IDisposable {
         const string Lib = "mochi_core.dll";
         [DllImport(Lib)] static extern ulong mochi_open(byte[] psl, ulong len);
@@ -21,14 +86,11 @@ namespace Mochi {
         [DllImport(Lib)] [return: MarshalAs(UnmanagedType.I1)] static extern bool mochi_web_url(byte[] data, ulong n);
         [DllImport(Lib)] static extern int blood_last_trap_code();
 
-        JavaScriptSerializer json;
-        internal JavaScriptSerializer Json {
-            get { return json ?? (json = new JavaScriptSerializer { MaxJsonLength = 16777216 }); }
-        }
         ulong handle;
         readonly string preferences;
 
         internal BloodCore(string profile) {
+            BrowserWindow.Timing("core");
             string lists = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "lists");
             var bytes = File.ReadAllBytes(Path.Combine(lists, "suffixes.dat"));
             handle = mochi_open(bytes, (ulong)bytes.Length);
@@ -37,6 +99,7 @@ namespace Mochi {
             var entities = File.ReadAllBytes(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "html_entity_names.csv"));
             if (mochi_entities(handle, entities, (ulong)entities.Length) != 2231)
                 throw new InvalidDataException("Tabla de entidades HTML incompleta.");
+            BrowserWindow.Timing("tables");
             Load(lists, "easylist.txt", 1);
             Load(lists, "easyprivacy.txt", 2);
             Load(lists, "mochi-ads.txt", 1);

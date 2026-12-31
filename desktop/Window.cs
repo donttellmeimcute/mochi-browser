@@ -16,14 +16,14 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyProduct("Mochi Browser")]
-[assembly: AssemblyVersion("0.1.1.0")]
-[assembly: AssemblyFileVersion("0.1.1.0")]
+[assembly: AssemblyVersion("0.1.2.0")]
+[assembly: AssemblyFileVersion("0.1.2.0")]
 #if QA
 [assembly: AssemblyTitle("Mochi Browser · Pruebas locales")]
-[assembly: AssemblyInformationalVersion("0.1.1-qa")]
+[assembly: AssemblyInformationalVersion("0.1.2-qa")]
 #else
 [assembly: AssemblyTitle("Mochi Browser")]
-[assembly: AssemblyInformationalVersion("0.1.1")]
+[assembly: AssemblyInformationalVersion("0.1.2")]
 #endif
 
 namespace Mochi {
@@ -47,7 +47,7 @@ namespace Mochi {
         readonly Timer counts = new Timer { Interval = 180 };
         CoreWebView2Environment environment;
         Task<CoreWebView2Environment> runtime;
-        BloodCore core;
+        readonly EngineLoop core;
         State current;
         string privacyScript, slotScript, cosmeticScript;
         int revision;
@@ -57,13 +57,15 @@ namespace Mochi {
         int top { get { return toolbar.HeaderHeight; } }
 
         [System.Diagnostics.Conditional("QA")]
-        static void Timing(string stage) {
+        internal static void Timing(string stage) {
 #if QA
             Measure(stage);
 #endif
         }
 
-        internal BrowserWindow(string storage, string address) {
+        internal BrowserWindow(string storage, string address, EngineLoop engine) {
+            Timing("form");
+            core = engine;
             profile = storage;
             initial = address;
             Text = "Mochi";
@@ -74,7 +76,9 @@ namespace Mochi {
             BackColor = Color.FromArgb(255, 244, 248);
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             AutoScaleMode = AutoScaleMode.None;
+            Timing("window");
             toolbar = new ChromeSurface(Send);
+            Timing("controls");
             Controls.Add(toolbar);
             KeyPreview = true;
             KeyDown += Shortcut;
@@ -104,7 +108,6 @@ namespace Mochi {
                 counts.Dispose();
                 foreach (var page in pages.Values) DisposePage(page);
                 pages.Clear();
-                if (core != null) core.Dispose();
             };
         }
 
@@ -132,12 +135,12 @@ namespace Mochi {
             return data;
         }
         void Initialize() {
+            Timing("load");
             int caption = ColorTranslator.ToWin32(Color.FromArgb(253, 211, 228));
             int ink = ColorTranslator.ToWin32(Color.FromArgb(107, 54, 82));
             DwmSetWindowAttribute(Handle, 35, ref caption, 4);
             DwmSetWindowAttribute(Handle, 36, ref ink, 4);
-            Directory.CreateDirectory(profile);
-            core = new BloodCore(profile);
+            core.WaitForStartup();
             Timing("engine");
             toolbar.Arrange();
             ready = true;
@@ -443,13 +446,15 @@ namespace Mochi {
             Timing("main");
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            Timing("styles");
             string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "MochiBlood");
 #if QA
             folder = TestProfile(args);
 #endif
             string address = args.Length == 1 && !measureOnly ? args[0] : "";
-            using (var frame = new BrowserWindow(folder, address)) Application.Run(frame);
+            using (var engine = new EngineLoop(folder))
+            using (var frame = new BrowserWindow(folder, address, engine)) Application.Run(frame);
             return Environment.ExitCode;
         }
     }

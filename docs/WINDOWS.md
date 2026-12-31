@@ -1,4 +1,4 @@
-# Mochi para Windows 0.1.1
+# Mochi para Windows 0.1.2
 
 Navegador experimental para Windows x64 con interfaz rosa, núcleo en [Blood](https://github.com/anomalyco/blood/releases/tag/v0.0.28) y páginas en Microsoft Edge WebView2. Mochi usa Blood para la gestión de la sesión, la barra de direcciones, el análisis de URL, el filtrado de red, los paneles y un lector de texto. El [port de Chromium](PORTING.md) es parcial. WebView2 sigue ejecutando Blink, V8 y la pila de red.
 
@@ -11,6 +11,8 @@ Navegador experimental para Windows x64 con interfaz rosa, núcleo en [Blood](ht
 1. Cierra la versión anterior. Extrae la carpeta `Mochi` completa del ZIP de Windows en una carpeta nueva. Conserva los archivos juntos. Las versiones usan la misma ubicación de preferencias.
 2. Ejecuta `Mochi.exe`. Requiere Windows x64, .NET Framework 4.8 y [WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/). La pantalla de inicio es local. WebView2 se inicia al abrir un sitio.
 3. Escribe una dirección o una búsqueda y pulsa Intro. Puedes elegir DuckDuckGo, Google o Brave Search en Ajustes. También puedes iniciar `Mochi.exe "https://www.twitch.tv/"`.
+
+En 0.1.2, Mochi prepara el índice del filtro mientras Windows crea la ventana. El núcleo de Blood procesa cada solicitud en el mismo hilo en el que se inició. La página de inicio espera a que el núcleo esté listo antes de abrir direcciones. Puedes medir el tiempo con [la prueba de arranque del ejecutable](../tests/startup_release.py).
 
 ## Protección
 
