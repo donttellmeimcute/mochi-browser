@@ -16,7 +16,8 @@ El paquete agrega Mochi al menú de aplicaciones. Para abrir una dirección desd
 Si prefieres mantener el programa en tu carpeta personal, descarga el archivo .tar.gz correspondiente y descomprímelo. Todavía se necesitan las bibliotecas del sistema.
 
 ```bash
-sudo apt install python3 python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1
+sudo apt install python3 python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1 \
+  gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
 tar xzf "Mochi-0.2.0-linux-$(dpkg --print-architecture).tar.gz"
 ./Mochi/mochi-browser
 ```

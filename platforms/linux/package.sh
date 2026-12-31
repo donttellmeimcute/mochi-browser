@@ -44,6 +44,7 @@ Maintainer: Mochi Browser <24362190+donttellmeimcute@users.noreply.github.com>
 Section: web
 Priority: optional
 Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-webkit2-4.1 (>= 2.40), libc6
+Recommends: gstreamer1.0-libav, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad
 Homepage: https://github.com/donttellmeimcute/mochi-browser
 Description: Mochi, navegador en Blood para GTK
  Interfaz nativa, perfil temporal, filtro de contenido WebKit y lector.
