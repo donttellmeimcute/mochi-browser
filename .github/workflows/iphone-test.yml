@@ -1,0 +1,46 @@
+name: Probar la descarga de iPhone en Simulator
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: Número de ejecución de apple.yml que produjo el ZIP
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  phone:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Comprobar la procedencia del artefacto
+        env:
+          SOURCE_RUN: ${{ inputs.source_run }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" |
+            jq -e --arg repo "$GITHUB_REPOSITORY" '
+              .event == "workflow_dispatch" and .path == ".github/workflows/apple.yml"
+              and .head_branch == "main" and .head_repository.full_name == $repo
+              and .conclusion == "success"'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Apple
+          path: dist
+          run-id: ${{ inputs.source_run }}
+          github-token: ${{ github.token }}
+      - name: Prueba de interfaz y de arranque del ZIP de iPhone
+        run: |
+          mkdir -p build
+          bash platforms/apple/test-delivered.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled()"
+        with:
+          name: medidas-iphone
+          path: build/iphone-qa/
+          if-no-files-found: warn

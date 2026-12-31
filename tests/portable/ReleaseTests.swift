@@ -1,0 +1,34 @@
+import XCTest
+
+final class ReleaseTests: XCTestCase {
+    // The app under test is the exact, ad-hoc-signed simulator archive, without
+    // a test-only launch argument or custom web permissions.
+    @MainActor
+    func testInterface() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.textFields["start-search"].waitForExistence(timeout:45))
+        XCTAssertTrue(app.buttons["rules-ready"].waitForExistence(timeout:120))
+        let input = app.textFields["start-search"]
+        input.tap()
+        input.typeText("http://127.0.0.1:18756/home")
+        app.buttons["Ir"].firstMatch.tap()
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout:30))
+        XCTAssertTrue(app.webViews.staticTexts["Filtro activo"].firstMatch.waitForExistence(timeout:30))
+        app.buttons["Protección"].firstMatch.tap()
+        XCTAssertTrue(app.switches.firstMatch.waitForExistence(timeout:10))
+        print("PASS delivered iPhone app: home, controls, WebKit, script and pixel filter")
+        app.terminate()
+    }
+
+    @MainActor
+    func testLaunch() {
+        let app = XCUIApplication()
+        let settings = XCTMeasureOptions()
+        settings.iterationCount = 5
+        measure(metrics:[XCTApplicationLaunchMetric(waitUntilResponsive:true)],options:settings) {
+            app.launch()
+        }
+    }
+}
