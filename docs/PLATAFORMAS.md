@@ -93,6 +93,17 @@ Para medir el coste de dibujar la primera pestaña en Intel preparamos versiones
 
 Los tiempos son medianas. AppKit abrió la ventana antes en 22 de las 24 parejas. Los datos incluyen otras dos variantes experimentales. La variante compacta obtuvo una mediana de ventana similar en el segundo ensayo (497,60 ms), pero sus reglas tardaron más (590,40 ms). La compilación 3 de Mac usa la primera pestaña de AppKit sin las marcas de tiempo.
 
+#### Compilación 3 para Mac
+
+En la prueba de distribución se extrajo [el mismo ZIP universal](plataformas/arranque-mac-3.json) en dos Mac. La suma SHA-256 del archivo y la del paquete que lo contenía coincidieron. En las dos primeras aperturas se superaron los 500 ms. En las reaperturas, 13 de 14 ventanas aparecieron antes de ese límite.
+
+| Entorno | Primera ventana | Mediana de 7 reaperturas | Intervalo de reapertura | Por debajo de 500 ms |
+| --- | ---: | ---: | ---: | ---: |
+| [Apple Silicon](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53039906299) | 1.303,7 ms | 253,1 ms | 246,4 a 294,2 ms | 7 de 7 |
+| [Intel](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53040983892) | 951,4 ms | 448,0 ms | 350,5 a 523,4 ms | 6 de 7 |
+
+Las pruebas funcionales comprueban ⌘L, la escritura y el borrado de direcciones, la apertura de pestañas y la navegación en espera mientras se preparan los filtros. También pasaron las pruebas de lector, historial, favoritos, pausa por sitio y reproducción. La aparición de la ventana y la preparación de las reglas son dos momentos distintos. Conservamos capturas del [inicio original](plataformas/mac-inicio.png) y de la [compilación 3](plataformas/mac-inicio-3.png).
+
 ### Android
 
 | Emulador | Primera apertura tras instalar | Mediana de 3 reinicios con el proceso cerrado | Mediana de 3 retornos con el proceso abierto |

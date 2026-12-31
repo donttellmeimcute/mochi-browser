@@ -5,7 +5,7 @@ Navegador experimental de tema rosa con pestañas, lector de artículos y protec
 **[Descargar Mochi 0.2.0](https://github.com/donttellmeimcute/mochi-browser/releases/tag/v0.2.0)** · [Pruebas y tiempos de arranque](docs/PLATAFORMAS.md) · [Código y licencias](THIRD_PARTY.md)
 
 <p align="center">
-  <img src="docs/plataformas/mac-inicio.png" width="68%" alt="Inicio rosa de Mochi en un Mac con los accesos a YouTube, Twitch, Wikipedia y privacidad">
+  <img src="docs/plataformas/mac-inicio-3.png" width="68%" alt="Primera pestaña de Mochi en un Mac Intel con los accesos a YouTube, Twitch, Wikipedia y privacidad">
   <img src="docs/plataformas/iphone-inicio.png" width="21%" alt="La misma página de inicio en el simulador de iPhone">
 </p>
 
