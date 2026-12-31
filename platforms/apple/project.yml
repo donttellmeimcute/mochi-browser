@@ -1,0 +1,69 @@
+name: Mochi
+options:
+  deploymentTarget:
+    macOS: "15.0"
+    iOS: "17.4"
+  createIntermediateGroups: true
+  developmentLanguage: es
+  xcodeVersion: "16.3"
+settings:
+  base:
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: 2
+    PRODUCT_NAME: Mochi
+    SWIFT_VERSION: "5.0"
+    SWIFT_OBJC_BRIDGING_HEADER: "$(PROJECT_DIR)/Generated/mochi_core.h"
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_CFBundleDisplayName: Mochi
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    CLANG_ENABLE_MODULES: YES
+targets:
+  MochiMac:
+    type: application
+    platform: macOS
+    sources:
+      - Sources
+      - path: Generated/MochiData
+        type: folder
+        buildPhase: resources
+      - path: Generated/Mochi.icns
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.donttellmeimcute.Mochi
+        INFOPLIST_KEY_CFBundleIconFile: Mochi
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+        ENABLE_HARDENED_RUNTIME: YES
+    dependencies:
+      - framework: Generated/macos/libmochi_core.dylib
+        embed: true
+        link: true
+        codeSign: true
+    scheme: {}
+  MochiPhone:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - path: Generated/MochiData
+        type: folder
+        buildPhase: resources
+      - path: Generated/Icons.xcassets
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.donttellmeimcute.MochiPhone
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        ARCHS: arm64
+        "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": "$(inherited) $(PROJECT_DIR)/Generated/iphoneos"
+        "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": "$(inherited) $(PROJECT_DIR)/Generated/iphonesimulator"
+        OTHER_LDFLAGS: "$(inherited) -lmochi_core"
+    scheme: {}
