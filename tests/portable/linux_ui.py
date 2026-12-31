@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 from http.server import ThreadingHTTPServer
-from fixture import Handler
+from fixture import Handler, live
 import threading
 import traceback
 import time
@@ -134,7 +134,13 @@ class Scenario:
         end = time.monotonic()+20
         while web.get_title()!="Vídeo activo" and time.monotonic()<end: yield
         assert web.get_title()=="Vídeo activo", (web.get_title(),Fixture.visits[-8:])
-        assert "/video/clip.mp4" in Fixture.visits and "/ok.js" in Fixture.visits
+        if live:
+            assert "/video/live.m3u8" in Fixture.visits and len(live.playlists)>=2
+            assert len(live.segments)>=3, live.segments
+            print("PASS HLS: moving window, decoded video and requests")
+        else:
+            assert "/video/clip.mp4" in Fixture.visits
+        assert "/ok.js" in Fixture.visits
         assert "/ads/creative.js" not in Fixture.visits and "/tracking/pixel.gif" not in Fixture.visits
         print("PASS video progressed >0.5s with decoded pixels while filtering requests")
 

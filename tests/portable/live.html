@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prueba multimedia</title>
+<script src="/ok.js"></script>
+<script src="http://localhost:PORT_NUMBER/ads/creative.js?attempt=live"></script>
+<style>
+body{background:#fff6f9;color:#572f40;font:17px system-ui;margin:18px auto;text-align:center;max-width:600px}
+button{padding:14px 22px;font-size:18px;background:#c92763;color:white;border:none;border-radius:28px}
+video{display:block;background:#44142c;margin:25px auto;width:88%;aspect-ratio:16/9;border-radius:18px}
+small{color:#8e2953}
+</style>
+<h1>Directo local</h1>
+<small>HLS · segmentos de 2 segundos</small>
+<video muted playsinline preload="none" id="test"></video>
+<button id="go">Reproducir prueba</button>
+<img id="pixel" alt="" src="http://localhost:PORT_NUMBER/tracking/pixel.gif?attempt=live">
+<p id="result">Listo para reproducir</p>
+<script>
+const video = document.getElementById("test"), result = document.getElementById("result");
+const canvas = document.createElement("canvas");
+canvas.width = 32; canvas.height = 18;
+const context = canvas.getContext("2d");
+let previous, played = 0, finished = false, checking = false;
+function show(s) { result.textContent = document.title = s; }
+function fail(s) { if (!finished) show(s); }
+function play() {
+  if (!video.src) video.src = "/video/live.m3u8";
+  video.muted = true;
+  video.play().catch(error => fail("Reproductor " + error.name));
+}
+document.getElementById("go").onclick = play;
+video.addEventListener("error", () => fail("Error de vídeo " + video.error.code));
+video.addEventListener("timeupdate", async () => {
+  if (finished || video.seeking || video.paused) return;
+  // Count progress, ignoring the initial live-edge offset and discontinuous jumps.
+  if (previous !== undefined) {
+    const delta = video.currentTime-previous;
+    if (delta>0 && delta<1.25) played += delta;
+  }
+  previous = video.currentTime;
+  if (checking) return;
+  result.textContent = "Reproduciendo · " + played.toFixed(1) + " s de avance";
+  if (played < 4.5 || video.videoWidth !== 160 || video.videoHeight !== 90) return;
+  checking = true;
+  try {
+    context.drawImage(video,0,0,32,18);
+    const pixels = context.getImageData(0,0,32,18).data;
+    let red = 0, green = 0;
+    for (let i=0;i<pixels.length;i+=4) {
+      if (pixels[i]-pixels[i+1]>90) red++;
+      if (pixels[i+1]-pixels[i]>90) green++;
+    }
+    if (red < 8 || green < 8) { fail("Fotograma vacío"); return; }
+    if (!window.control || window.promo || document.getElementById("pixel").naturalWidth) {
+      fail("Fallo de filtro"); return;
+    }
+    const query = new URLSearchParams({played_ms:Math.floor(played*1000),red,green});
+    const response = await fetch("/evidence?" + query,{cache:"no-store"});
+    if ((await response.json()).ok) {
+      finished = true;
+      show("Vídeo activo");
+    }
+  } catch(error) { fail("Lectura de vídeo " + error.name); }
+  finally { checking = false; }
+});
+</script>
+</html>

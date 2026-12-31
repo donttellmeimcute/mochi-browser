@@ -1,11 +1,17 @@
 """Offline integration fixture for independent clients. Serves loopback only."""
 from base64 import b64decode
 from pathlib import Path
+import os
 import re
 import json
 from collections import Counter
 from threading import Lock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+live = None
+if os.environ.get("MOCHI_STREAM_DIR"):
+    from live_stream import Feed
+    live = Feed(os.environ["MOCHI_STREAM_DIR"])
 
 PORT = 18756
 PIXEL = b64decode("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==")
@@ -17,7 +23,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def clip(self, head=False):
         # Safari typically starts with a two-byte probe before requesting playable data.
-        data = Path(__file__).with_name("clip.mp4").read_bytes()
+        self.media(Path(__file__).with_name("clip.mp4").read_bytes(),"video/mp4",head)
+
+    def media(self, data, mime, head=False):
         n = len(data)
         start, end = 0, n-1
         partial = self.headers.get("Range")
@@ -34,7 +42,7 @@ class Handler(BaseHTTPRequestHandler):
         if partial:
             self.send_header("Content-Range", f"bytes {start}-{end}/{n}")
         self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(end-start+1))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -42,12 +50,16 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(data[start:end+1])
 
     def do_HEAD(self):
+        if live and live.serve(self,head=True):
+            return
         if self.path.startswith("/video/clip.mp4"):
             self.clip(head=True)
         else:
             self.send_error(404)
 
     def do_GET(self):
+        if live and live.serve(self):
+            return
         table = {
             "/ok.js": ("application/javascript", b"window.control = true;"),
             "/ads/creative.js": ("application/javascript", b"window.promo = true;"),

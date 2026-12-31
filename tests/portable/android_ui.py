@@ -1,6 +1,7 @@
 """Exercise the public release APK via accessibility on a disposable emulator."""
 from pathlib import Path
 import json
+import os
 import re
 import subprocess
 import time
@@ -98,6 +99,16 @@ def launch(kind):
 launch("install")
 find("reglas locales", part=True, tries=20)
 snap("inicio")
+if os.environ.get("MOCHI_STREAM_DIR"):
+    tap("Buscar en Mochi")
+    adb("shell","input","text","http://127.0.0.1:18756/player")
+    tap("Ir")
+    tap("Reproducir prueba",part=True)
+    find("Vídeo activo",part=True,tries=14)
+    snap("directo")
+    counts(False)
+    print("PASS HLS: moving window, decoded video and requests")
+    raise SystemExit(0)
 tap("Pestañas")
 tap("Nueva pestaña")
 tap("Buscar en Mochi")

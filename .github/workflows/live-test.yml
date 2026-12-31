@@ -1,0 +1,103 @@
+name: Directo HLS local · Mochi 0.2.0
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pattern:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Crear el directo a partir del patrón local de dos segundos
+        env:
+          MOCHI_STREAM_DIR: build/live
+        run: |
+          if ! command -v ffmpeg; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          python3 tests/portable/live_stream.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: directo
+          path: build/live/*.ts
+          if-no-files-found: error
+  playback:
+    needs: pattern
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: mac
+            runner: macos-15
+            file: Mochi-0.2.0-Xcode.zip
+            digest: 2c7498854739412317a3536750b131af2f4beebe474f86a546b56101f4e80b83
+          - target: simulator
+            runner: macos-15
+            file: Mochi-0.2.0-Xcode.zip
+            digest: 2c7498854739412317a3536750b131af2f4beebe474f86a546b56101f4e80b83
+          - target: android
+            runner: ubuntu-24.04
+            file: Mochi-0.2.0-android-arm64.apk
+            digest: bb708d4e046f1ebcaaf83c5cb24f596ab6a4323c645c90e7ca8eaf6bbc7c4c29
+          - target: amd64
+            runner: ubuntu-24.04
+            file: Mochi-0.2.0-linux-amd64.tar.gz
+            digest: 901168c580a35c503982969ec4b7a1d4812fa6b6c40d92a07f378e381ec20b04
+          - target: arm64
+            runner: ubuntu-24.04-arm
+            file: Mochi-0.2.0-linux-arm64.tar.gz
+            digest: b7338ec67cf2d68896f04a9d1790091b13d8e4d4f30c6862f43f9fd411e73083
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: directo
+          path: build/live
+      - name: Comprobar la descarga pública
+        env:
+          FILE: ${{ matrix.file }}
+          DIGEST: ${{ matrix.digest }}
+        run: |
+          mkdir -p dist
+          curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' \
+            "https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0/$FILE" \
+            -o "dist/$FILE"
+          echo "$DIGEST  dist/$FILE" | shasum -a 256 -c -
+          test -s build/live/segment047.ts
+      - name: Verificar reproducción, cambio de lista y filtro
+        env:
+          TARGET: ${{ matrix.target }}
+          MOCHI_STREAM_DIR: ${{ github.workspace }}/build/live
+          WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          case "$TARGET" in
+            mac|simulator)
+              ditto -x -k dist/Mochi-0.2.0-Xcode.zip build/apple
+              export MOCHI_TEST_PROJECT="$PWD/build/apple/Mochi.xcodeproj"
+              bash platforms/apple/test.sh "$TARGET"
+              ;;
+            android)
+              bash platforms/android/test.sh
+              ;;
+            amd64|arm64)
+              sudo apt-get update -qq
+              sudo apt-get install -y --no-install-recommends gir1.2-webkit2-4.1 gir1.2-gtk-3.0 python3-gi python3-gi-cairo xvfb xauth dbus-x11 fonts-dejavu-core gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
+              tar xzf dist/*.tar.gz -C build
+              dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/portable/linux_ui.py build/Mochi build/captures
+              ;;
+          esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled()"
+        with:
+          name: capturas-hls-${{ matrix.target }}
+          path: build/captures/
+          if-no-files-found: warn
