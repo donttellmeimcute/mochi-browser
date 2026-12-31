@@ -23,6 +23,16 @@ __pycache__/
 *.keystore
 *.mobileprovision
 *.p12
+*.p8
+*.pfx
+*.pem
+*.key
+*.cer
+*.certSigningRequest
+*.xcarchive/
+*.xcdistributionlogs/
+*.keychain-db
+*.provisionprofile
 .env
 .env.*
 .DS_Store

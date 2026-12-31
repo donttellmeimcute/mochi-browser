@@ -34,4 +34,10 @@ open platforms/apple/Mochi.xcodeproj
 
 Con el proyecto generado, `bash platforms/apple/build.sh mac` crea el ZIP universal. Las variantes `simulator`, `device` y `project` compilan el simulador, verifican la compilación sin firma para iPhone y empaquetan el proyecto. El ZIP del simulador contiene una aplicación de uso exclusivo en el simulador. No se incluyen certificados ni perfiles de aprovisionamiento.
 
-Consulta las instrucciones de [ejecución en un dispositivo de Apple](https://developer.apple.com/documentation/xcode/running-your-app-in-simulator-or-on-a-device) y el [repositorio de Mochi](https://github.com/donttellmeimcute/mochi-browser).
+## Archivo para TestFlight
+
+Con Xcode 26 o posterior y el SDK de iOS 26 o posterior, `bash platforms/apple/build.sh archive` prepara un archivo de dispositivo en `dist/MochiPhone-unsigned.xcarchive.zip`. La tarea manual de GitHub **Archivo de iPhone sin firma** también genera el proyecto de Xcode y comprueba la navegación en el simulador. El archivo de dispositivo necesita una firma de distribución antes de poder instalarse.
+
+Para subir desde un Mac, abre el proyecto generado, configura el equipo de desarrollo en el target `MochiPhone` y comprueba el identificador y el número de compilación. Selecciona **Any iOS Device (arm64)** y usa **Product → Archive**. En el organizador de Xcode selecciona **Distribute App → TestFlight Internal Only** para una beta interna. Una vez que Apple la procese, asigna la compilación al grupo privado que corresponda. Mantén las claves, certificados y perfiles fuera del repositorio y de los artefactos públicos.
+
+Consulta las instrucciones de [ejecución en un dispositivo de Apple](https://developer.apple.com/documentation/xcode/running-your-app-in-simulator-or-on-a-device), [carga de compilaciones](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/) y [pruebas internas](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/).

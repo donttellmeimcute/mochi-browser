@@ -1,0 +1,35 @@
+name: Archivo de iPhone sin firma
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar el núcleo de Blood y el proyecto de Xcode
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          export PATH="$(bash tools/install-blood.sh):$PATH"
+          bash platforms/apple/prepare.sh
+      - name: Archivar y verificar la aplicación de iPhone ARM64
+        run: |
+          bash platforms/apple/build.sh archive
+          bash platforms/apple/build.sh project
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MochiPhone-unsigned
+          path: |
+            dist/MochiPhone-unsigned.xcarchive.zip
+            dist/Mochi-*-Xcode.zip
+          retention-days: 5
+          if-no-files-found: error
+      - name: Probar la navegación y los filtros en iOS 26
+        env:
+          MOCHI_IOS_MAJOR: "26"
+        run: bash platforms/apple/test.sh simulator
