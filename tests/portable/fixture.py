@@ -1,0 +1,125 @@
+"""Offline integration fixture for independent clients. Serves loopback only."""
+from base64 import b64decode
+from pathlib import Path
+import re
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PORT = 18756
+PIXEL = b64decode("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==")
+
+
+class Handler(BaseHTTPRequestHandler):
+    def clip(self, head=False):
+        # Safari typically starts with a two-byte probe before requesting playable data.
+        data = Path(__file__).with_name("clip.mp4").read_bytes()
+        n = len(data)
+        start, end = 0, n-1
+        partial = self.headers.get("Range")
+        if partial:
+            match = re.fullmatch(r"bytes=(\d+)-(\d*)", partial.strip())
+            if not match or int(match[1]) >= n or (match[2] and int(match[1]) > int(match[2])):
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{n}")
+                self.end_headers()
+                return
+            start = int(match[1])
+            end = min(end, int(match[2])) if match[2] else end
+        self.send_response(206 if partial else 200)
+        if partial:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{n}")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Length", str(end-start+1))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if not head:
+            self.wfile.write(data[start:end+1])
+
+    def do_HEAD(self):
+        if self.path.startswith("/video/clip.mp4"):
+            self.clip(head=True)
+        else:
+            self.send_error(404)
+
+    def do_GET(self):
+        table = {
+            "/ok.js": ("application/javascript", b"window.control = true;"),
+            "/ads/creative.js": ("application/javascript", b"window.promo = true;"),
+            "/tracking/pixel.gif": ("image/gif", PIXEL)
+        }
+        name = self.path.split("?")[0]
+        if name == "/video/clip.mp4":
+            self.clip()
+            return
+        if name == "/player":
+            page = f"""<!doctype html><html lang="es"><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width,initial-scale=1">
+            <title>Prueba multimedia</title>
+            <script src="/ok.js"></script><script src="http://localhost:{self.server.server_port}/ads/creative.js"></script>
+            <style>body{{margin:18px auto;text-align:center;max-width:600px;background:#fff6f9;color:#572f40;font:17px system-ui}}
+            button{{padding:14px 22px;font-size:18px;background:#c92763;color:white;border:none;border-radius:28px}}
+            video{{display:block;margin:25px auto;width:88%;border-radius:18px}}</style>
+            <h1>Reproducción local</h1>
+            <video muted playsinline preload="auto" id="test" src="/video/clip.mp4"></video>
+            <button id="go">Reproducir prueba</button>
+            <img id="pixel" alt="" src="http://localhost:{self.server.server_port}/tracking/pixel.gif">
+            <p id="result">Listo para reproducir</p>
+            <script>
+            const video = document.getElementById('test'), result = document.getElementById('result');
+            const show = value => result.textContent = document.title = value;
+            function play() {{ video.muted = true; video.play().catch(() => show('Esperando interacción')); }}
+            document.getElementById('go').onclick = play;
+            video.addEventListener('error',() => show('Error de vídeo'));
+            video.addEventListener('timeupdate',() => {{
+              if (video.currentTime > .5 && video.videoWidth === 160 && video.videoHeight === 90) {{
+                const canvas = document.createElement('canvas');
+                canvas.width = 32; canvas.height = 18;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(video,0,0,32,18);
+                const pixels = ctx.getImageData(0,0,32,18).data;
+                let red = 0, green = 0;
+                for (let i=0;i<pixels.length;i+=4) {{
+                  if (pixels[i] - pixels[i+1] > 90) red++;
+                  if (pixels[i+1] - pixels[i] > 90) green++;
+                }}
+                if (red < 8 || green < 8) {{ show('Fotograma vacío'); return; }}
+                const protectedVideo = window.control && !window.promo && !document.getElementById('pixel').naturalWidth;
+                show(protectedVideo ? 'Vídeo activo' : 'Fallo de filtro');
+              }}
+            }});
+            </script></html>"""
+            content, data = "text/html; charset=utf-8", page.encode()
+        elif name in ("/home", "/two"):
+            page = f"""<!doctype html><html lang="es"><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width,initial-scale=1">
+            <title>Fresa</title><style>body{{background:#fff9fa;color:#59273b;margin:10%;font:18px system-ui}}</style>
+            <script src="/ok.js"></script>
+            <script src="http://localhost:{self.server.server_port}/ads/creative.js"></script>
+            <article><h1>Un jardín de fresas</h1><p>Prueba de lectura de Mochi. 🍓</p>
+            <p>Las plantas de fresa se pueden cultivar en macetas. La primera flor blanca da paso a una pequeña fruta verde.</p>
+            </article><img id="pixel" alt="" src="http://localhost:{self.server.server_port}/tracking/pixel.gif">
+            <script>window.addEventListener('load',() => {{
+              const ok = window.control && !window.promo && !document.getElementById('pixel').naturalWidth;
+              const paused = window.control && window.promo && document.getElementById('pixel').naturalWidth;
+              document.title = ok ? 'Filtro activo' : paused ? 'Filtro en pausa' : 'Filtro incompleto';
+              const result = document.createElement('p');
+              result.textContent = document.title;
+              document.body.appendChild(result);
+            }})</script></html>"""
+            content, data = "text/html; charset=utf-8", page.encode()
+        elif name in table:
+            content, data = table[name]
+        else:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Type", content)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+if __name__ == "__main__":
+    with ThreadingHTTPServer(("127.0.0.1", PORT), Handler) as server:
+        server.serve_forever()

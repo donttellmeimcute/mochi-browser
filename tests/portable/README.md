@@ -1,0 +1,20 @@
+# Pruebas en cada plataforma
+
+Los escenarios locales cargan dos orígenes de bucle local. `fixture.py` publica una página con un script de control, otro que representa un anuncio y una imagen que representa un píxel de seguimiento. Con protección activa se exige que cargue el control y se bloqueen los otros dos. La pausa por sitio permite los tres. Al reactivar la protección se comprueba de nuevo el bloqueo.
+
+La página `/player` solicita un MP4 de prueba mediante HTTP con soporte para rangos de bytes. Para pasar, el reloj del vídeo tiene que avanzar más de medio segundo, la dimensión decodificada debe ser 160 × 90 y el fotograma debe contener suficientes muestras rojas y verdes. También se verifica el estado del filtro. Esto comprueba el reproductor integrado y las reglas locales con un vídeo progresivo. No mide publicidad real ni comprueba HLS, DRM o la inserción de anuncios del servidor.
+
+El archivo `clip.mp4` es un patrón sintético sin sonido de dos segundos. Fue generado de cero con FFmpeg, sin archivos de entrada ni conexiones a servicios externos.
+
+```bash
+ffmpeg -f lavfi -i 'testsrc2=size=160x90:rate=12:duration=2' -an \
+  -c:v libx264 -preset medium -crf 29 -pix_fmt yuv420p -profile:v baseline \
+  -level 3.0 -movflags +faststart -map_metadata -1 -fflags +bitexact \
+  -flags:v +bitexact -threads 1 tests/portable/clip.mp4
+```
+
+- En Apple, `platforms/apple/test.sh` abre una aplicación de depuración y ejecuta el escenario local. La variante de distribución no incluye `--local-test`.
+- En Android, `platforms/android/test.sh` usa una máquina virtual de prueba. `android_ui.py` recorre la interfaz del APK firmado con accesibilidad y acciones de Android Debug Bridge.
+- En Linux, `webkit_smoke.py` comprueba la recepción en el servidor y `linux_ui.py` ejecuta la interfaz completa con un perfil desechable. `linux_startup.py` mide el primer dibujo de la ventana y la activación de todas las reglas en ocho procesos consecutivos.
+
+Los flujos de GitHub se ejecutan manualmente. Las capturas muestran solo la interfaz y páginas sintéticas del escenario.

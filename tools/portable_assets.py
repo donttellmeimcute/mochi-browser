@@ -107,8 +107,9 @@ def write_filters(out):
 
 def assets(out, android=False):
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("mascot.png","icon.png"):
-        shutil.copyfile(ROOT/"platforms/common"/name, out/name)
+    if not android:  # Android packages both images once as native drawables.
+        for name in ("mascot.png","icon.png"):
+            shutil.copyfile(ROOT/"platforms/common"/name, out/name)
     for name in ("privacy.js","video.js","placements.js"):
         shutil.copyfile(ROOT/"desktop"/name, out/name)
     (out/"hosts.json").write_text(json.dumps({"cosmetic":COSMETIC,"video":YOUTUBE}),encoding="utf8")

@@ -13,7 +13,7 @@ BINARY = {"Mochi.exe", "cb.exe", "mochi_core.dll", "WebView2Loader.dll",
 COMMON = {"README.md", "LICENSE", "THIRD_PARTY.md"}
 TOP = COMMON | {".gitattributes", ".gitignore", "AGENTS.md", "main.blood", "package.blood"}
 SOURCE = {"src": {"blood"}, "desktop": {"cs", "manifest", "png", "js"},
-          "tests": {"cs", "py", "js", "json"}, "tools": {"py", "ps1", "html"}}
+          "tests": {"cs", "py", "js", "json", "mp4"}, "tools": {"py", "ps1", "html", "sh"}}
 SHARED = {"docs": {"md", "png", "json", "html"}, "licenses": {"md", "txt", ""}}
 ASSETS = {"assets": {"csv", "txt", "dat"}}
 
@@ -67,6 +67,9 @@ def main():
     if (APP / "mochi_core.dll").read_bytes() != (ROOT / "build/mochi_core.dll").read_bytes():
         raise ValueError("Native DLL changed after the desktop build")
     app_names = shared | set(files.values()) | BINARY
+    # The Windows source kit deliberately excludes generated projects, signing
+    # materials and compiled files from the other operating systems. The complete
+    # multi-platform tree is distributed by GitHub from the matching tag.
     source_names = TOP | shared | assets | contents(ROOT, SOURCE)
     hashes = [pack("windows-x64", "Mochi", APP, app_names),
               pack("fuentes", "chromium-blood", ROOT, source_names)]

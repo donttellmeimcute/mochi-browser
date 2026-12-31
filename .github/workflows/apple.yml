@@ -37,6 +37,8 @@ jobs:
           name: Apple
           path: dist/*.zip
           if-no-files-found: error
+      - name: Verificar proyecto extraído en otra carpeta
+        run: bash platforms/apple/verify-project.sh
       - name: Sesión de prueba en Mac
         if: "!cancelled() && steps.mac.outcome == 'success'"
         run: bash platforms/apple/test.sh mac

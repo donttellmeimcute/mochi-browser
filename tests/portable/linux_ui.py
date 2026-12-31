@@ -2,7 +2,8 @@
 from pathlib import Path
 import sys
 import tempfile
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
+from fixture import Handler
 import threading
 import traceback
 import time
@@ -11,11 +12,13 @@ sys.path.insert(0,str(Path(sys.argv[1]).resolve()))
 from mochi import Browser, Gtk, Gdk, GLib
 
 
-class Fixture(BaseHTTPRequestHandler):
+class Fixture(Handler):
     visits = []
 
     def do_GET(self):
         self.visits.append(self.path)
+        if self.path != '/page':
+            return super().do_GET()
         self.send_response(200)
         self.send_header("Cache-Control","no-store")
         self.send_header("Content-Type","text/html; charset=utf-8")
@@ -122,6 +125,18 @@ class Scenario:
         self.snap("compacta")
         assert app.stack.get_visible_child_name()=="home"
         print("PASS Linux UI: private tab, filter startup, menu, persistence, history, reader and restore")
+        page = self.server.replace("/page", "/player")
+        app.send("go",page)
+        web = app.views[app.active]
+        while app.tab["loading"] or not web.get_title(): yield
+        assert web.get_title()=="Prueba multimedia",web.get_title()
+        web.evaluate_javascript("document.getElementById('go').click(); true",-1,None,None,None,None)
+        end = time.monotonic()+20
+        while web.get_title()!="Vídeo activo" and time.monotonic()<end: yield
+        assert web.get_title()=="Vídeo activo", (web.get_title(),Fixture.visits[-8:])
+        assert "/video/clip.mp4" in Fixture.visits and "/ok.js" in Fixture.visits
+        assert "/ads/creative.js" not in Fixture.visits and "/tracking/pixel.gif" not in Fixture.visits
+        print("PASS video progressed >0.5s with decoded pixels while filtering requests")
 
 
 with tempfile.TemporaryDirectory(prefix="mochi-ui-") as folder:

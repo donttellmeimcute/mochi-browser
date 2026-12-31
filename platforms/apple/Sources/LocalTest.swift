@@ -100,7 +100,15 @@ extension Browser {
             send("provider","brave")
             try check(reply?.state.prefs.provider == "brave","Buscador")
             try check(reply?.state.history.count == 1,"Historial")
-            try "PASS \(total) rules, WebKit, third-party requests, pause, reader, tabs, bookmarks and history\n"
+            dismissPanel()
+            try await Task.sleep(nanoseconds:650_000_000)
+            send("go","http://127.0.0.1:18756/player")
+            try await waitFor("Página de vídeo") {
+                self.activePage?.title == "Prueba multimedia" && self.current?.loading == false
+            }
+            _ = try await activePage?.evaluateJavaScript("document.getElementById('go').click(); true")
+            try await waitFor("Vídeo bloqueado o sin imagen") { self.activePage?.title == "Vídeo activo" }
+            try "PASS \(total) rules, WebKit, third-party requests, pause, reader, tabs, bookmarks, history, video frames\n"
                 .write(to:result,atomically:true,encoding:.utf8)
         } catch {
             try? "FAIL \(error)\n".write(to:result,atomically:true,encoding:.utf8)

@@ -12,7 +12,7 @@ export ANDROID_SERIAL=emulator-5586
 mkdir -p build/captures
 sdkmanager "$image" "emulator" > build/system-images.log
 echo no | avdmanager create avd -n Mochi -k "$image" --device pixel_6
-python3 tests/portable/site.py &
+python3 tests/portable/fixture.py &
 server=$!
 emulator -avd Mochi -port 5586 -no-window -no-boot-anim -no-snapshot -no-audio \
     -camera-back none -camera-front none -gpu swiftshader_indirect -accel on \

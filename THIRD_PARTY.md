@@ -10,6 +10,12 @@ Este proyecto local es independiente de Chromium, Brave, Microsoft, Twitch y You
 - La compilación usa [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28) de Anomaly. Véanse la [licencia MIT](licenses/blood/LICENSE), los [avisos adicionales](licenses/blood/THIRD-PARTY-NOTICES.md) y la [licencia Unicode](licenses/blood/UNICODE-LICENSE.txt). La tabla generada `src/url/unicode_data.blood` agrupa intervalos de las propiedades DerivedBidiClass, DerivedCombiningClass y DerivedJoiningType de [Unicode 18.0.0](https://www.unicode.org/Public/18.0.0/ucd/extracted/). El generador conserva las sumas de verificación de los originales.
 - [Microsoft.Web.WebView2 1.0.4402.50](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4402.50) proporciona el cargador x64 y los ensamblados Core y WinForms bajo la [licencia de Microsoft](licenses/WEBVIEW2-LICENSE.txt). El entorno de ejecución se instala por separado. Las herramientas de LLVM, Windows SDK y Visual C++ se obtienen para la compilación mediante `tools/bootstrap.ps1`.
 
+## Plataformas adicionales
+
+- En Android se usan [AndroidX WebKit 1.14.0](https://developer.android.com/jetpack/androidx/releases/webkit#1.14.0), [AndroidX Core 1.15.0](https://developer.android.com/jetpack/androidx/releases/core#1.15.0), componentes de AndroidX de The Android Open Source Project y la biblioteca estándar de [Kotlin](https://kotlinlang.org/docs/faq.html) de JetBrains. Se incluyen sus avisos disponibles y la [licencia Apache 2.0](licenses/APACHE-2.0.txt). El motor Android System WebView pertenece al sistema.
+- Los clientes de Apple usan SwiftUI y WebKit del sistema. El generador de proyectos [XcodeGen 2.49.1](https://github.com/yonaskolb/XcodeGen/releases/tag/2.49.1) solo participa en la compilación. El cliente de Linux usa GTK 3, WebKitGTK 4.1 y PyGObject instalados por la distribución.
+- Las bibliotecas generadas de Blood y la tabla de entidades se redistribuyen con los avisos citados en la sección anterior.
+
 ## Listas de filtrado
 
 Las copias completas sin modificar de EasyList y EasyPrivacy son obra de **The EasyList authors**. Esta distribución utiliza la opción [CC BY-SA 3.0](licenses/CC-BY-SA-3.0.txt) ofrecida en la [página de licencias](https://easylist.to/pages/licence.html). La selección y adaptación de selectores de ocultación de espacios publicitarios de `desktop/video.js` se ofrece bajo la misma licencia. Los ficheros `mochi-ads.txt` y `mochi-privacy.txt` contienen reglas adicionales de este proyecto.
@@ -21,4 +27,4 @@ Las copias completas sin modificar de EasyList y EasyPrivacy son obra de **The E
 
 La [Public Suffix List](https://publicsuffix.org/list/public_suffix_list.dat) se distribuye como `suffixes.dat`, sin cambios respecto a `net/base/registry_controlled_domains/effective_tld_names.dat` del árbol de referencia, bajo la [Mozilla Public License 2.0](licenses/MPL-2.0.txt). Su SHA-256 es `d4d5c24befb4a21306ace7f28cb04d35121d90f300f8c56c442937f9d1b5e278`.
 
-En el ZIP de fuentes las listas están en `assets/lists/`. En la aplicación están en `lists/` junto al ejecutable. Los enlaces a los proyectos originales pueden ofrecer versiones posteriores.
+Las listas originales están en `assets/lists/`. Las versiones para Windows y Android las incluyen en `lists/` y en los recursos del APK respectivamente. En Apple y Linux, `tools/portable_assets.py` genera una selección de reglas declarativas compatibles con WebKit a partir de los dominios de ambas listas. Esas adaptaciones se redistribuyen con atribución a The EasyList authors bajo la misma CC BY-SA 3.0. Se incluyen las licencias en los recursos de cada aplicación. Los enlaces a los proyectos originales pueden ofrecer versiones posteriores.

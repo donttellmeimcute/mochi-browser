@@ -6,8 +6,8 @@ variant="${1:?mac o simulator}"
 products="$PWD/build/AppleQA/Build/Products"
 out="$PWD/build/captures/$variant"
 mkdir -p "$out"
-xcode=(xcodebuild -quiet -project platforms/apple/Mochi.xcodeproj -derivedDataPath "$PWD/build/AppleQA" -configuration Debug CODE_SIGNING_ALLOWED=NO ARCHS=arm64)
-python3 tests/portable/site.py &
+xcode=(xcodebuild -quiet -project "${MOCHI_TEST_PROJECT:-platforms/apple/Mochi.xcodeproj}" -derivedDataPath "$PWD/build/AppleQA" -configuration Debug CODE_SIGNING_ALLOWED=NO ARCHS=arm64)
+python3 tests/portable/fixture.py &
 server=$!
 cleanup() {
     kill "$server" 2>/dev/null || true
@@ -36,7 +36,7 @@ ios = [(tuple(map(int,key.split("iOS-")[-1].split("-"))),item) for key, devices 
        if item["name"].startswith("iPhone") and item["isAvailable"]]
 # Prefer a standard screen when possible. Xcode may include a newer, incompatible runtime.
 print(max(ios, key=lambda pair: (pair[0][0] == 18, pair[0], pair[1]["name"].endswith(" Pro")))[1]["udid"])')"
-    xcrun simctl bootstatus "$uuid" -b
+    python3 -c 'import subprocess,sys; subprocess.run(["xcrun","simctl","bootstatus",sys.argv[1],"-b"],check=True,timeout=300)' "$uuid"
     xcrun simctl install "$uuid" "$app"
     xcrun simctl launch "$uuid" "$bundle" --local-test
     sourceDir="$(xcrun simctl get_app_container "$uuid" "$bundle" data)/Documents/MochiQA"
