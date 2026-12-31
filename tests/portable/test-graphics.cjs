@@ -15,7 +15,7 @@ const second = [9539, 493, 204, 6091];
 function load({site = origin, top = site, seed = first, cache = new Map(), search = ""} = {}) {
     const result = {};
     const location = {origin:site, search, ancestorOrigins:site === top ? [] : [top],
-        replace(url) {result.next = url;}};
+        replace(url) {result.next = url;}, reload() {result.next = "reload";}};
     const element = {};
     const listeners = new Map();
     const frame = {contentWindow:{}, remove() {result.removed = true;}};
@@ -54,7 +54,8 @@ function load({site = origin, top = site, seed = first, cache = new Map(), searc
     `,page);
     if (seed) vm.runInContext(source.replace("__SESSION_WORDS__", seed.join(",")),page);
     vm.runInContext(fixture,page);
-    return {element, result, frame, listeners, sample: () => vm.runInContext("sample()",page)};
+    return {element, result, frame, listeners, sample: () => vm.runInContext("sample()",page),
+        install: () => vm.runInContext(source.replace("__SESSION_WORDS__", first.join(",")),page)};
 }
 
 const cache = new Map();
@@ -78,6 +79,19 @@ assert.equal(reload.element.textContent, "Canvas separado por origen");
 assert.equal(reload.result.removed, true);
 assert.equal(reload.result.timeout, undefined);
 assert.equal(cache.size, 0);
+
+function latePass(enable) {
+    const page = load({cache,search:"?legacy",seed:null});
+    assert.equal(page.sample(),null);
+    if (enable) page.install();
+    page.listeners.get("load")();
+    page.result.timeout();
+    return page;
+}
+assert.equal(latePass(true).result.next,"reload");
+assert.equal(latePass(true).element.textContent,"Canvas activo al finalizar · primera lectura sin proteger");
+assert.equal(latePass(false).element.textContent,"Canvas sin variación al finalizar · primera lectura sin proteger");
+assert.equal(cache.size,0);
 
 const disabled = load({seed:null, search:"?reload", cache});
 assert.equal(disabled.sample(), null);

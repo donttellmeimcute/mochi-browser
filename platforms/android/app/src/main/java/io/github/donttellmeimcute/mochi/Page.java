@@ -39,7 +39,7 @@ final class Page extends WebViewClient {
     private boolean failed;
     private ScriptHandler injection;
     private String fallback;
-    private int generation;
+    private int generation, lastFallback = -1;
     private AlertDialog prompt;
     private PermissionRequest pending;
     private String pendingOrigin, declined;
@@ -267,7 +267,19 @@ final class Page extends WebViewClient {
             return;
         }
         app.renderer("page-started", url, id);
-        if (fallback != null) web.evaluateJavascript(fallback, null);
+    }
+
+    private void installFallback(WebView web, String url) {
+        // onPageStarted can still point at the outgoing document. A legacy
+        // provider can only evaluate JS in the committed top-level page.
+        if (closed || failed || fallback == null || generation == lastFallback ||
+                url == null || !url.equals(web.getUrl()) || !engine.allowed(url)) return;
+        lastFallback = generation;
+        web.evaluateJavascript(fallback,null);
+    }
+
+    @Override public void onPageCommitVisible(WebView web, String url) {
+        installFallback(web,url);
     }
 
     @Override public void doUpdateVisitedHistory(WebView web, String url, boolean reload) {
@@ -282,6 +294,7 @@ final class Page extends WebViewClient {
 
     @Override public void onPageFinished(WebView web, String url) {
         if (closed || failed || !url.equals(web.getUrl()) || !engine.allowed(url)) return;
+        installFallback(web,url);
         app.renderer("source", url, id);
         navigation();
         app.renderer("finish", "", id);

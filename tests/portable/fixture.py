@@ -98,11 +98,11 @@ class Handler(BaseHTTPRequestHandler):
                 # page to masquerade as Twitch, including in debug builds.
                 policy = (Path(__file__).resolve().parents[2]/"desktop/video.js").read_text(encoding="utf-8")
                 policy = policy.replace("__COSMETIC_HOSTS__", '["www.twitch.tv","m.twitch.tv"]')
+                data = re.sub(b"<header>.*?</header>",
+                    b'<header><button type="button" style="font:18px system-ui;padding:12px">Probar pausa</button></header>',
+                    data,count=1)
                 startup = """<script>
-                  const button = document.createElement("button");
-                  button.style.cssText="font:18px system-ui;padding:12px";
-                  button.textContent="Probar pausa";
-                  document.querySelector("header").replaceChildren(button);
+                  const button = document.querySelector("header button");
                   button.onclick=()=>{
                     button.disabled=true;
                     window.testBreak(location=>{\n""" + policy + """\n});

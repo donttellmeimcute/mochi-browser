@@ -47,6 +47,31 @@ function run() {
   }
   if (location.origin !== primary || window.parent !== window) return;
   const value = sample();
+  if (location.search === "?legacy") {
+    // Still record the parser-time observation. Old WebViews cannot inject
+    // before the first script or inside the cross-origin frame below.
+    const timing = value === null ? "primera lectura sin proteger" : "primera lectura protegida";
+    window.addEventListener("load",()=>setTimeout(()=>{
+      try {
+        const late = sample(), key = "mochi-legacy-pattern";
+        if (late === null) {
+          sessionStorage.removeItem(key);
+          done("Canvas sin variación al finalizar · " + timing);
+          return;
+        }
+        const saved = sessionStorage.getItem(key);
+        if (saved === null) {
+          sessionStorage.setItem(key,String(late));
+          location.reload();
+          return;
+        }
+        sessionStorage.removeItem(key);
+        if (String(late) !== saved) throw Error("recarga");
+        done("Canvas activo al finalizar · " + timing);
+      } catch(e) { done("Revisar Canvas · "+e.message); }
+    },1600),{once:true});
+    return;
+  }
   const key = "mochi-local-colour";
   if (value === null) {
     sessionStorage.setItem(key,"disabled");

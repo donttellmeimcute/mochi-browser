@@ -235,7 +235,8 @@ window.testBreak = async (install, capture = false) => {
     await wait(()=>ready() && !video.paused && video.currentSrc===source &&
       video.currentTime!==previousTime && video.readyState>=2,"normal video after navigation");
     report.ok=true;
-    status.textContent="El vídeo vuelve con el estado de sonido anterior.";
+    status.textContent=(capture ? "" : "Directo protegido · " + report.checks.length + " comprobaciones. ") +
+      "El vídeo vuelve con el estado de sonido anterior.";
     document.title="Directo protegido";
   } catch (e) {
     report.error=String(e.message || e);

@@ -633,6 +633,8 @@ public final class BrowserActivity extends Activity {
             if ("settings".equals(name))
                 row("Vídeo protegido","Widevine · Comprobar el nivel de Android",() -> showPanel("media"),false);
             for (int i=0; i<rows.length(); i++) option(rows.optJSONObject(i));
+            if ("privacy".equals(name) && !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+                note("Protección parcial en este WebView. Los ajustes de vídeo y Canvas se aplican después de que la página empiece a cargar y solo en el documento principal. Actualiza Android System WebView para proteger también la primera lectura.",false);
         }
     }
 
