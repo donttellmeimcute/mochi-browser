@@ -1,11 +1,13 @@
 """Exercise the public release APK via accessibility on a disposable emulator."""
 from pathlib import Path
+import json
 import re
 import subprocess
 import time
 import xml.etree.ElementTree as ET
 
 OUT = Path("build/captures")
+timings = []
 HOME = "io.github.donttellmeimcute.mochi/.BrowserActivity"
 
 
@@ -53,7 +55,20 @@ def snap(name):
     (OUT/(name+".png")).write_bytes(png)
 
 
-print(adb("shell","am","start","-W","-n",HOME))
+def launch(kind):
+    output = adb("shell","am","start","-W","-n",HOME)
+    print(kind,output,flush=True)
+    assert "Status: ok" in output
+    def field(name):
+        result = re.search(name+r":\s*(\S+)",output)
+        return result[1] if result else None
+    timings.append({"case": kind, "launch_state":field("LaunchState"),
+                    "total_ms":int(field("TotalTime")) if field("TotalTime") else None,
+                    "wait_ms":int(field("WaitTime")) if field("WaitTime") else None})
+    (OUT/"startup.json").write_text(json.dumps(timings,indent=2)+"\n",encoding="utf-8")
+
+
+launch("install")
 find("reglas locales", part=True, tries=20)
 snap("inicio")
 tap("Pestañas")
@@ -101,11 +116,23 @@ tap("Historial")
 find("127.0.0.1",part=True)
 tap("Cerrar panel")
 adb("shell","am","force-stop",HOME.split("/")[0])
-print(adb("shell","am","start","-W","-n",HOME))
+launch("restart")
 find("reglas locales",part=True,tries=20)
 tap("Favoritos")
 find("127.0.0.1",part=True)
 tap("Cerrar panel")
 tap("Historial")
 find("Las páginas que visites",part=True)
-print("PASS tabs, reader, bookmarks, restart, session history")
+tap("Cerrar panel")
+print("PASS tabs, reader, bookmarks, restart, session history", flush=True)
+for _ in range(3):
+    adb("shell","input","keyevent","KEYCODE_HOME")
+    time.sleep(1)
+    launch("return")
+    find("reglas locales",part=True)
+for _ in range(2):
+    adb("shell","am","force-stop",HOME.split("/")[0])
+    time.sleep(1)
+    launch("restart")
+    find("reglas locales",part=True,tries=20)
+print("Android startup", json.dumps(timings))

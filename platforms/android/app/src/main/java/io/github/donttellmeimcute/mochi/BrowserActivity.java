@@ -61,12 +61,12 @@ public final class BrowserActivity extends Activity {
     private LinearLayout items;
     private TextView heading;
     private String panel = "", queued, profile;
-    private boolean ready, closed;
+    private boolean ready, closed, profileReady, clearing;
+    private final HashMap<Long,String> deferred = new HashMap<>();
     private Toast toast;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        engine = new Engine(this);
         WindowCompat.setDecorFitsSystemWindows(getWindow(),false);
         createLayout();
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
@@ -80,12 +80,36 @@ public final class BrowserActivity extends Activity {
                     android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
         }
         incoming(getIntent());
+        // Keep loading the native libraries off the first Android draw. The user
+        // can already type, but no network navigation starts without the filters.
+        root.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                root.getViewTreeObserver().removeOnPreDrawListener(this);
+                root.post(BrowserActivity.this::startCore);
+                return true;
+            }
+        });
+    }
+
+    private void startCore() {
+        if (closed) return;
+        engine = new Engine(this);
         engine.start(ok -> {
             if (!ok) {
                 status.setText("Fallo al iniciar · Pulsa para reintentar");
                 status.setOnClickListener(v -> recreate());
                 return;
             }
+            ready = true;
+            send("sync");
+            if (queued != null) { send("go", queued); queued = null; }
+            root.post(() -> { if (!closed) reportFullyDrawn(); });
+        });
+    }
+
+    // Loading the WebView provider is intentionally deferred until the first URL.
+    private void load(long id,String value) {
+        if (!profileReady) {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
                 ProfileStore store = ProfileStore.getInstance();
                 for (String name : store.getAllProfileNames()) {
@@ -95,19 +119,30 @@ public final class BrowserActivity extends Activity {
                     }
                 }
                 profile = "Mochi-" + UUID.randomUUID();
-                started();
+                profileReady = true;
             } else {
+                deferred.put(id,value);
+                if (clearing) return;
+                clearing = true;
                 WebStorage.getInstance().deleteAllData();
-                CookieManager.getInstance().removeAllCookies(removed -> started());
+                CookieManager.getInstance().removeAllCookies(removed -> {
+                    if (closed) return;
+                    profileReady = true;
+                    HashMap<Long,String> waiting = new HashMap<>(deferred);
+                    deferred.clear();
+                    waiting.forEach(this::load);
+                    render();
+                });
+                return;
             }
-        });
-    }
-
-    private void started() {
-        if (closed) return;
-        ready = true;
-        send("sync");
-        if (queued != null) { send("go", queued); queued = null; }
+        }
+        Page page = pages.get(id);
+        if (page == null) {
+            page = new Page(this,id,profile);
+            pages.put(id,page);
+            frame.addView(page.view,FILL,FILL);
+        }
+        page.view.loadUrl(value);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -363,12 +398,17 @@ public final class BrowserActivity extends Activity {
                 event("finish","Dirección rechazada",id,true);
                 return;
             }
-            if (page == null) {
-                page = new Page(this,id,profile);
-                pages.put(id,page);
-                frame.addView(page.view,FILL,FILL);
+            load(id,value);
+        } else if ("close".equals(effect) || "stop".equals(effect)) {
+            boolean waiting = deferred.remove(id) != null;
+            if ("close".equals(effect)) {
+                pages.remove(id);
+                if (page != null) page.release();
+            } else {
+                if (page != null) page.view.stopLoading();
+                event("finish","OperationCanceled",id,true);
+                if (waiting && id == active()) send("home");
             }
-            page.view.loadUrl(value);
         } else if ("refresh".equals(effect) || "protection".equals(effect)) {
             for (Page p : pages.values()) p.scripts(prefs());
             if (page != null && !tab.optBoolean("home")) page.view.reload();
@@ -376,14 +416,6 @@ public final class BrowserActivity extends Activity {
             getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Enlace",value));
             notifyUser("Enlace copiado");
         } else if (page != null) switch (effect) {
-            case "close":
-                pages.remove(id);
-                page.release();
-                break;
-            case "stop":
-                page.view.stopLoading();
-                renderer("finish","OperationCanceled",id);
-                break;
             case "back": page.view.goBack(); break;
             case "forward": page.view.goForward(); break;
             case "reload": page.view.reload(); break;
@@ -677,6 +709,7 @@ public final class BrowserActivity extends Activity {
         done.onCustomViewHidden();
     }
 
+    @SuppressWarnings("deprecation")
     @Override public void onBackPressed() { goBack(); }
     private void goBack() {
         if (cinema != null) { exitFullscreen(); return; }
@@ -705,7 +738,7 @@ public final class BrowserActivity extends Activity {
         exitFullscreen();
         for (Page page : pages.values()) page.release();
         pages.clear();
-        engine.close();
+        if (engine != null) engine.close();
         super.onDestroy();
     }
 }
