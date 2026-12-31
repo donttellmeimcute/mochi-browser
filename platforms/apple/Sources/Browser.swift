@@ -60,6 +60,11 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         } catch {
             fatalMessage = error.localizedDescription
         }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--local-test") {
+            Task { await self.runLocalTest() }
+        }
+        #endif
     }
 
     func notify(_ text: String) {

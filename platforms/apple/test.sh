@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Run the app itself against an isolated HTTP origin. Only Debug accepts --local-test.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+variant="${1:?mac o simulator}"
+products="$PWD/build/AppleQA/Build/Products"
+out="$PWD/build/captures/$variant"
+mkdir -p "$out"
+xcode=(xcodebuild -quiet -project platforms/apple/Mochi.xcodeproj -derivedDataPath "$PWD/build/AppleQA" -configuration Debug CODE_SIGNING_ALLOWED=NO ARCHS=arm64)
+python3 tests/portable/site.py &
+server=$!
+cleanup() {
+    kill "$server" 2>/dev/null || true
+    if [[ -n "${mochi_pid:-}" ]]; then kill "$mochi_pid" 2>/dev/null || true; fi
+    if [[ -n "${uuid:-}" ]]; then xcrun simctl shutdown "$uuid" || true; fi
+}
+trap cleanup EXIT
+if [[ "$variant" == mac ]]; then
+    "${xcode[@]}" -scheme MochiMac -destination 'platform=macOS,arch=arm64' build
+    app="$products/Debug/Mochi.app"
+    codesign --force --sign - "$app/Contents/Frameworks/libmochi_core.dylib"
+    codesign --force --sign - "$app"
+    export MOCHI_QA_PATH="$out"
+    sourceDir="$out"
+    "$app/Contents/MacOS/Mochi" --local-test &
+    mochi_pid=$!
+elif [[ "$variant" == simulator ]]; then
+    "${xcode[@]}" -scheme MochiPhone -destination 'generic/platform=iOS Simulator' build
+    app="$products/Debug-iphonesimulator/Mochi.app"
+    codesign --force --sign - "$app"
+    bundle=io.github.donttellmeimcute.MochiPhone
+    uuid="$(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+ios = [(tuple(map(int,key.split("iOS-")[-1].split("-"))),item) for key, devices in
+       json.load(sys.stdin)["devices"].items() if "iOS-" in key for item in devices
+       if item["name"].startswith("iPhone") and item["isAvailable"]]
+# Prefer a standard screen when possible. Xcode may include a newer, incompatible runtime.
+print(max(ios, key=lambda pair: (pair[0][0] == 18, pair[0], pair[1]["name"].endswith(" Pro")))[1]["udid"])')"
+    xcrun simctl bootstatus "$uuid" -b
+    xcrun simctl install "$uuid" "$app"
+    xcrun simctl launch "$uuid" "$bundle" --local-test
+    sourceDir="$(xcrun simctl get_app_container "$uuid" "$bundle" data)/Documents/MochiQA"
+else
+    exit 2
+fi
+for i in {1..115}; do
+    if [[ -s "$sourceDir/result.txt" ]]; then break; fi
+    if [[ "$variant" == mac ]]; then kill -0 "$mochi_pid" || break; fi
+    sleep 1
+done
+if [[ "$variant" == simulator && -d "$sourceDir" ]]; then
+    ditto "$sourceDir" "$out"
+fi
+if [[ ! -s "$out/result.txt" ]]; then
+    echo "::error::El cliente de prueba no generó el resultado"
+    if [[ "$variant" == simulator ]]; then
+        xcrun simctl io "$uuid" screenshot "$out/timeout.png" || true
+    fi
+    for report in "$HOME"/Library/Logs/DiagnosticReports/Mochi*.ips; do
+        if [[ -f "$report" ]]; then head -c 5200 "$report"; fi
+    done
+    exit 1
+fi
+cat "$out/result.txt"
+grep -q '^PASS' "$out/result.txt"
