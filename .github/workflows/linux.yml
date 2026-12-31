@@ -5,7 +5,13 @@ permissions:
   contents: read
 jobs:
   linux:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, arch: amd64 }
+          - { runner: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     env:
       WEBKIT_DISABLE_DMABUF_RENDERER: '1'
@@ -27,3 +33,23 @@ jobs:
           bash platforms/linux/stage.sh
       - name: Reproducir solicitudes locales en WebKit
         run: dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/portable/webkit_smoke.py build/mochi-linux
+      - name: Probar la ventana, pestañas y preferencias
+        run: dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/portable/linux_ui.py build/mochi-linux build/captures
+      - name: Capturas de la sesión local
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pantallas-${{ matrix.arch }}
+          path: build/captures/*.png
+      - name: Crear y verificar los paquetes
+        run: |
+          bash platforms/linux/package.sh
+          dpkg-deb -I dist/*.deb
+          dpkg-deb -x dist/*.deb build/extracted
+          /usr/bin/python3 tests/core_api.py --dll build/extracted/usr/lib/mochi-browser/libmochi_core.so
+          tar -tzf dist/*.tar.gz | grep -F Mochi/mochi-browser
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Linux-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error

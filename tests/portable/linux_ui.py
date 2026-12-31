@@ -1,0 +1,119 @@
+"""Launch the complete Linux client with disposable profiles in Xvfb."""
+from pathlib import Path
+import sys
+import tempfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import threading
+import traceback
+import time
+
+sys.path.insert(0,str(Path(sys.argv[1]).resolve()))
+from mochi import Browser, Gtk, Gdk, GLib
+
+
+class Fixture(BaseHTTPRequestHandler):
+    visits = []
+
+    def do_GET(self):
+        self.visits.append(self.path)
+        self.send_response(200)
+        self.send_header("Cache-Control","no-store")
+        self.send_header("Content-Type","text/html; charset=utf-8")
+        self.end_headers()
+        self.wfile.write("<title>Fresa</title><article><h1>Mochi</h1><p>Prueba de lectura</p></article>".encode())
+
+
+class Scenario:
+    failed = True
+    def __init__(self,folder,port):
+        self.home = Path(folder)
+        self.server = f"http://127.0.0.1:{port}/page"
+        self.target = Path(sys.argv[2]).resolve()
+        self.target.mkdir(exist_ok=True,parents=True)
+        self.start = time.monotonic()
+        self.app = Browser(self.home/"profile", self.home/"cache")
+        self.actions = self.check()
+        GLib.timeout_add(120,self.step)
+
+    def step(self):
+        try:
+            if time.monotonic()-self.start>180:
+                raise TimeoutError("The UI scenario did not finish")
+            next(self.actions)
+            return True
+        except StopIteration:
+            self.failed = False
+        except Exception:
+            traceback.print_exc()
+        self.app.destroy()
+        return False
+
+    def snap(self, name):
+        win = self.app.get_window()
+        Gdk.pixbuf_get_from_window(win,0,0,win.get_width(),win.get_height()).savev(
+            str(self.target/(name+".png")),"png",[],[])
+
+    def check(self):
+        app = self.app
+        assert app.stack.get_visible_child_name()=="home" and app.search.get_visible() and app.context.is_ephemeral()
+        print("Interactive home after creating native window",round(time.monotonic()-self.start,3),flush=True)
+        yield
+        self.snap("inicio")
+        app.send("new")
+        yield
+        assert app.active==2
+        app.search.set_text(self.server)
+        app.search.emit("activate")
+        yield
+        while app.tab["loading"]:
+            if app.filters.error:
+                raise ValueError(app.filters.error)
+            yield
+        assert app.tab["address"]==self.server and app.active in app.views
+        assert app.context.is_ephemeral() and app.filters.ready and "/page" in Fixture.visits
+        assert app.views[app.active].get_title()=="Fresa"
+        app.send("star")
+        assert len(app.prefs["bookmarks"])==1
+        app.send("panel","privacy")
+        yield
+        self.snap("proteccion")
+        app.send("toggle","site")
+        assert app.prefs["paused"]==["127.0.0.1"]
+        yield
+        app.send("toggle","site")
+        yield
+        assert app.prefs["paused"]==[]
+        app.send("panel")
+        while app.tab["loading"]: yield
+        app.send("read")
+        while app.sheet["name"]!="reader": yield
+        assert any("Prueba" in b["text"] for b in app.article)
+        self.snap("lectura")
+        app.send("close")
+        assert app.active==1
+        app.send("restore")
+        while app.tab["loading"]: yield
+        assert app.active==3 and app.tab["address"]==self.server
+        app.send("panel","settings")
+        app.send("provider","brave")
+        assert app.prefs["provider"]=="brave"
+        app.send("panel","history")
+        assert len(app.state["history"])==1
+        app.send("new")
+        app.resize(770,570)
+        for _ in range(3): yield
+        self.snap("compacta")
+        assert app.stack.get_visible_child_name()=="home"
+        print("PASS Linux UI: private tab, filter startup, menu, persistence, history, reader and restore")
+
+
+with tempfile.TemporaryDirectory(prefix="mochi-ui-") as folder:
+    with ThreadingHTTPServer(("127.0.0.1",0),Fixture) as local:
+        threading.Thread(target=local.serve_forever,daemon=True).start()
+        try:
+            run=Scenario(folder,local.server_port)
+            Gtk.main()
+            if run.failed:
+                sys.exit("Scenario failed")
+        finally:
+            local.shutdown()
