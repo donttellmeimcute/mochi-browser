@@ -15,6 +15,17 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
+[assembly: AssemblyProduct("Mochi Browser")]
+[assembly: AssemblyVersion("0.1.1.0")]
+[assembly: AssemblyFileVersion("0.1.1.0")]
+#if QA
+[assembly: AssemblyTitle("Mochi Browser · Pruebas locales")]
+[assembly: AssemblyInformationalVersion("0.1.1-qa")]
+#else
+[assembly: AssemblyTitle("Mochi Browser")]
+[assembly: AssemblyInformationalVersion("0.1.1")]
+#endif
+
 namespace Mochi {
     internal sealed partial class BrowserWindow : Form {
         [DllImport("dwmapi.dll")]

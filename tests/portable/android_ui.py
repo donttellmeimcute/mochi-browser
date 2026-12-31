@@ -55,7 +55,7 @@ def hierarchy():
         return ET.Element("empty")
 
 
-def find(label, *, part=False, tries=10, widget=None):
+def find(label, *, part=False, tries=10, widget=None, focused=False):
     seen = []
     for _ in range(tries):
         seen = []
@@ -65,6 +65,8 @@ def find(label, *, part=False, tries=10, widget=None):
             if desc or text:
                 seen.append((desc or text)[:50])
             if widget and not a["class"].endswith(widget):
+                continue
+            if focused and a.get("focused")!="true":
                 continue
             if (part and (label in text or label in desc)) or label in (desc, text):
                 coords = [int(n) for n in re.findall(r"\d+", a["bounds"])]
@@ -97,8 +99,9 @@ def exercise_find():
         w, h = map(int,bounds)
         adb("shell","input","swipe",str(w//2),str(h*3//4),str(w//2),str(h*2//5),"550")
         tap("Buscar en la página")
-    find("Texto a buscar")
+    find("Texto a buscar",widget="EditText",focused=True)
     adb("shell","input","text","lectura")
+    find("lectura",widget="EditText",focused=True)
     adb("shell","input","keyevent","66")
     find("lectura",widget="EditText")
     tap("Siguiente")

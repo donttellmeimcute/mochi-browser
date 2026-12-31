@@ -1,4 +1,4 @@
-# Mochi para Windows 0.1.0
+# Mochi para Windows 0.1.1
 
 Navegador experimental para Windows x64 con interfaz rosa, núcleo en [Blood](https://github.com/anomalyco/blood/releases/tag/v0.0.28) y páginas en Microsoft Edge WebView2. Mochi usa Blood para la gestión de la sesión, la barra de direcciones, el análisis de URL, el filtrado de red, los paneles y un lector de texto. El [port de Chromium](PORTING.md) es parcial. WebView2 sigue ejecutando Blink, V8 y la pila de red.
 
@@ -8,7 +8,7 @@ Navegador experimental para Windows x64 con interfaz rosa, núcleo en [Blood](ht
 
 ## Abrir el navegador
 
-1. Extrae la carpeta `Mochi` completa del ZIP para Windows y conserva los archivos juntos. Si usas el proyecto ya compilado, abre `out\Mochi`.
+1. Cierra la versión anterior. Extrae la carpeta `Mochi` completa del ZIP de Windows en una carpeta nueva. Conserva los archivos juntos. Las versiones usan la misma ubicación de preferencias.
 2. Ejecuta `Mochi.exe`. Requiere Windows x64, .NET Framework 4.8 y [WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/). La pantalla de inicio es local. WebView2 se inicia al abrir un sitio.
 3. Escribe una dirección o una búsqueda y pulsa Intro. Puedes elegir DuckDuckGo, Google o Brave Search en Ajustes. También puedes iniciar `Mochi.exe "https://www.twitch.tv/"`.
 
@@ -19,7 +19,8 @@ Pulsa el escudo para consultar los bloqueos, el dominio y las opciones. Cada con
 - **Estándar** filtra recursos de terceros y rutas publicitarias concretas de YouTube y Twitch. Es la configuración usada para las pruebas de reproducción. **Agresivo** amplía el filtrado al propio sitio y puede afectar a algunas páginas.
 - **Filtrar en este sitio** activa o pausa las reglas de red y el filtrado de espacios publicitarios para el nombre de host actual. Si un reproductor falla, prueba a pausar el filtro. Puedes reactivarlo desde el panel.
 - **Variar la huella gráfica** funciona por separado. Usa una variación estable por origen, sitio superior y proceso. Afecta a algunas lecturas de Canvas y al orden de las extensiones WebGL. Puede modificar imágenes exportadas. Desactívala al editar imágenes si necesitas los píxeles exactos.
-- El filtro permite las rutas conocidas de reproducción y las listas de segmentos. Los anuncios que formen parte del vídeo pueden seguir apareciendo. Los sitios pueden detectar el bloqueo o mostrar avisos. Esta versión no garantiza anonimato ni acceso a contenido restringido.
+- **Twitch** reconoce las pausas con rótulos del reproductor y temporizadores como `Anuncio (0:17)`. Si Twitch mantiene un [vídeo secundario](https://help.twitch.tv/s/article/picture-by-picture-ads?language=es) visible y silenciado sobre el chat, Mochi intenta ampliarlo durante la pausa. En los demás casos muestra una espera y silencia el anuncio. El botón **Mostrar reproductor** te permite ver el original. Al terminar, Mochi restaura el estado de sonido previo.
+- El filtro conserva las rutas de reproducción y las listas de segmentos. Un anuncio integrado en la transmisión puede seguir descargándose y durar lo mismo. Si el servicio cambia sus rótulos o no muestra señales reconocibles, el anuncio puede verse u oírse. Los sitios pueden detectar el bloqueo o mostrar avisos. Esta versión no garantiza anonimato ni acceso a contenido restringido.
 
 Las listas incluidas son copias locales. No se descargan actualizaciones en segundo plano. Su procedencia, versión y licencia se indican en [Avisos de terceros](../THIRD_PARTY.md).
 

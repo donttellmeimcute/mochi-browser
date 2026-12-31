@@ -45,8 +45,23 @@ window.testBreak = async (install, capture = false) => {
   const assert = (value, name) => {
     if (!value) throw new Error(name);
     report.checks.push(name);
+    if (!capture) status.textContent = "Comprobado · " + name;
   };
   const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
+  function play(media,name) {
+    // WebKit can keep the play() promise pending when a playing node is
+    // removed and inserted again. Check actual frame/clock progression too.
+    let failed;
+    media.play().catch(error=>{ failed=error; });
+    return (async()=>{
+      for (let i=0;i<160;i++) {
+        if (failed) throw new Error(name+" "+failed.name);
+        if (!media.paused && media.readyState>=2) return;
+        await delay(45);
+      }
+      throw new Error(name+" ready="+media.readyState+" paused="+media.paused);
+    })();
+  }
   async function wait(condition, name) {
     for (let i=0;i<125;i++) {
       if (condition()) { assert(true,name); return; }
@@ -66,7 +81,7 @@ window.testBreak = async (install, capture = false) => {
   const covered = () => mask() && video.muted && audio.muted && position();
   const message = "Podrás ver a este canal justo después de esta pausa publicitaria. Quédate por aquí para apoyar su stream. Anuncio (0:17)";
   try {
-    await Promise.all([video.play(),audio.play()]);
+    await Promise.all([play(video,"video"),play(audio,"audio")]);
     await wait(()=>frames()>2 && !audio.paused,"media playing");
     const source = video.currentSrc;
     const outside = document.querySelector("aside");
@@ -124,7 +139,7 @@ window.testBreak = async (install, capture = false) => {
     companion.appendChild(small);
     document.body.appendChild(companion);
     const original = small.style.cssText;
-    await small.play();
+    await play(small,"companion");
     await wait(()=>small.readyState>=2 && small.videoWidth,"second video available");
     await delay(300);
     assert(covered() && !small.hasAttribute("popover"),"unrelated video unchanged");
@@ -150,7 +165,7 @@ window.testBreak = async (install, capture = false) => {
       small.pause();
       await wait(()=>covered() && !small.hasAttribute("popover") &&
         !mask().hasAttribute("data-picture"),"frozen companion falls back to cover");
-      await small.play();
+      await play(small,"companion restart");
       await wait(()=>small.matches(":popover-open"),"recovered live picture");
       label.textContent="";
       await wait(()=>ready() && !small.hasAttribute("popover") && small.style.cssText===original &&
@@ -215,8 +230,10 @@ window.testBreak = async (install, capture = false) => {
     await wait(ready,"single-page navigation cleanup");
     label.remove();
     status.before(root);
-    await video.play();
-    await wait(()=>ready() && !video.paused && video.currentSrc===source,"normal video after navigation");
+    const previousTime = video.currentTime;
+    await play(video,"reattached video");
+    await wait(()=>ready() && !video.paused && video.currentSrc===source &&
+      video.currentTime!==previousTime && video.readyState>=2,"normal video after navigation");
     report.ok=true;
     status.textContent="El vídeo vuelve con el estado de sonido anterior.";
     document.title="Directo protegido";

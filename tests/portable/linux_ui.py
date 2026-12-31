@@ -152,6 +152,10 @@ class Scenario:
         web.evaluate_javascript("document.querySelector('header button').click(); true",-1,None,None,None,None)
         end = time.monotonic()+32
         while web.get_title() not in ("Directo protegido","Error de pausa") and time.monotonic()<end: yield
+        if web.get_title()!="Directo protegido":
+            web.evaluate_javascript("document.title='Diagnóstico · '+document.getElementById('state').textContent; true",
+                                    -1,None,None,None,None)
+            for _ in range(4): yield
         self.snap("pausa-twitch")
         assert web.get_title()=="Directo protegido", (web.get_title(),Fixture.visits[-8:])
         print("PASS Twitch simulated breaks, audio and video restored",flush=True)

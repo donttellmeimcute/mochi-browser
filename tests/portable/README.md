@@ -85,3 +85,19 @@ python tests/portable/windows_hls.py build/qa-stream/MochiQA.exe
 ```
 
 El [controlador de Windows](windows_hls.py) inicia un servidor temporal en la interfaz local y un perfil de prueba separado. Comprueba los contadores de bloqueo de Blood y guarda los datos en `build/mochi-hls-*/hls.json`. El comando de prueba solo está disponible en `MochiQA.exe`.
+
+## Pausas de Twitch y vídeo protegido
+
+En Windows, ejecuta desde la raíz del proyecto con el núcleo y WebView2 ya preparados
+
+```powershell
+.\tools\desktop.ps1 -QA -Out build\qa
+python tests/portable/windows_break.py build/qa/MochiQA.exe
+python tests/twitch.py --exe build/qa/MochiQA.exe --seconds 55 --count 10
+```
+
+Las dos primeras órdenes compilan y prueban el script incluido en el ejecutable con una señal de vídeo sintética y audio silencioso en bucle. La prueba controla el texto del reproductor y comprueba cobertura, estado de sonido, avance, ampliación de la imagen secundaria y recuperación. La tercera orden abre Twitch en Internet y mantiene la misma pestaña privada. Si Twitch no envía una pausa, solo sirve para medir la continuidad de reproducción y detectar coberturas indebidas.
+
+Las pruebas de los clientes móviles, Mac y Linux usan la ruta local `/twitch-break?manual` para ensayar el mismo archivo de protección en una página de prueba. El sitio simulado se pasa como parámetro dentro de la página. La aplicación publicada nunca considera que el servidor de pruebas sea Twitch.
+
+La página `/eme` consulta la API de contenido cifrado desde el servidor de pruebas. Rechaza identificadores distintivos y estado persistente. Las consultas se limitan a AVC y VP9 y no crean claves, sesiones de reproducción ni solicitudes de licencia. El resultado de una configuración web no equivale a una certificación L1.

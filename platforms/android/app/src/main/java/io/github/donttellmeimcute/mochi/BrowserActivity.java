@@ -61,7 +61,7 @@ public final class BrowserActivity extends Activity {
     private LinearLayout items;
     private TextView heading;
     private String panel = "", queued, profile;
-    private boolean ready, closed, profileReady, clearing;
+    private boolean ready, closed, profileReady, clearing, pendingFinderFocus;
     private final HashMap<Long,String> deferred = new HashMap<>();
     private Toast toast;
 
@@ -337,6 +337,7 @@ public final class BrowserActivity extends Activity {
     }
 
     private void dismissKeys() {
+        pendingFinderFocus = false;
         root.requestFocus();
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(),0);
     }
@@ -492,10 +493,22 @@ public final class BrowserActivity extends Activity {
             root.addView(finder,root.indexOfChild(frame),new LinearLayout.LayoutParams(FILL,WRAP));
         }
         finder.setVisibility(View.VISIBLE);
-        find.requestFocus();
-        find.post(() -> {
-            if (!closed && find.hasFocus()) getSystemService(InputMethodManager.class).showSoftInput(find,0);
-        });
+        // Settings is a separate window. Android can still direct input to it
+        // while its dismissal is in progress, even after the field is drawn.
+        pendingFinderFocus = true;
+        find.post(this::focusFinder);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && pendingFinderFocus) find.post(this::focusFinder);
+    }
+
+    private void focusFinder() {
+        if (!pendingFinderFocus || closed || !hasWindowFocus() || !find.isShown()) return;
+        pendingFinderFocus = false;
+        if (find.requestFocus())
+            getSystemService(InputMethodManager.class).showSoftInput(find,0);
     }
 
     private void findText(String query) {

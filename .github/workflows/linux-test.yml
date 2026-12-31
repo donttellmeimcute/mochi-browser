@@ -48,6 +48,10 @@ jobs:
         run: |
           sha256sum dist/*
           sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils gstreamer1.0-pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=mochi_test
+          echo "PULSE_SINK=mochi_test" >> "$GITHUB_ENV"
           sudo apt-get install -y --no-install-recommends xvfb xauth xdotool dbus-x11 fonts-dejavu-core desktop-file-utils
           deb=(./dist/mochi-browser_0.2.0*_"$(dpkg --print-architecture)".deb)
           [[ ${#deb[@]} == 1 && -f "${deb[0]}" ]]
