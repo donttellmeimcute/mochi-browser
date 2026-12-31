@@ -65,6 +65,19 @@ Los resultados del simulador no acreditan el rendimiento de un teléfono físico
 
 Después de estas sesiones ampliamos las [pruebas sin conexión del observador](../tests/ios-media/test-probe.cjs) para detectar el aviso de que el reproductor se bloqueará después de tres vídeos. Cubren variantes en español e inglés y cuadros de diálogo visibles al final de una página larga. El observador se limita a registrar la categoría y detener la serie si hay un aviso. YouTube sigue sin verificarse en iPhone.
 
+### Anuncios y avisos en el reproductor local de iPhone
+
+Ejecutamos [cuatro casos en WebKit](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53036578238/job/164225599430) con iOS 26.2. El servidor de prueba recibió las siguientes peticiones. Cada lectura parcial del MP4 devolvió el código HTTP 206.
+
+| Caso simulado | Script normal | Lecturas del vídeo | Script de anuncio | Píxel de rastreo |
+| --- | ---: | ---: | ---: | ---: |
+| Vídeo y anuncio con el mismo identificador | 1 | 2 | 0 | 0 |
+| Respuesta de otro vídeo | 1 | 2 | 0 | 0 |
+| Respuesta con inicio de sesión obligatorio | 1 | 2 | 0 | 0 |
+| Anuncio de pantalla de Twitch | 1 | 2 | 0 | 0 |
+
+En los cuatro casos, el vídeo MP4 mostró el patrón de color esperado. La [prueba del filtro de página](../tests/ios-media/local.js) también comprobó que se conservaran los datos de subtítulos y reproducción. Solo se vaciaron las listas de anuncios cuando coincidían el identificador y el estado reproducible. Los mensajes de prueba siguieron visibles y el observador distinguió el aviso de tres vídeos de una pausa publicitaria. Todos los recursos se sirvieron desde el equipo de pruebas.
+
 ## Tiempo de inicio
 
 Se midió el [ejecutable distribuido](pruebas/inicio-publicado.json) con la opción `--medir-inicio`. El primer arranque después de compilar tardó **2.212,09 ms** y de ellos 1.583,86 ms transcurrieron antes de la entrada en la función principal. En las nueve aperturas siguientes se registraron entre **254,93 y 283,39 ms**, con mediana de **261,25 ms**. Nueve de diez quedaron por debajo de 500 ms. No se alcanzó ese objetivo de forma universal. La mediana al incluir la primera apertura fue 262,77 ms.
