@@ -47,7 +47,9 @@ if "MOCHI_IOS_MAJOR" in os.environ:
 runtime, device = max(ios, key=lambda pair:(pair[0][0]==version,pair[0],pair[1]["name"].endswith(" Pro")))
 print("Simulator",device["name"],"iOS",".".join(str(i) for i in runtime),file=sys.stderr)
 print(device["udid"])')"
-    python3 -c 'import subprocess,sys; subprocess.run(["xcrun","simctl","bootstatus",sys.argv[1],"-b"],check=True,timeout=300)' "$uuid"
+    # First boot can spend several minutes migrating simulator data.
+    # This is separate from the app launch metric or the UI time limits.
+    python3 -c 'import subprocess,sys; subprocess.run(["xcrun","simctl","bootstatus",sys.argv[1],"-b"],check=True,timeout=900)' "$uuid"
     xcrun simctl install "$uuid" "$app"
     xcrun simctl launch "$uuid" "$bundle" --local-test
     sourceDir="$(xcrun simctl get_app_container "$uuid" "$bundle" data)/Documents/MochiQA"
