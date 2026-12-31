@@ -3,7 +3,7 @@
 return (() => {
   const host = location.hostname.toLowerCase();
   const isYT = service === "youtube";
-  const body = document.body?.innerText.slice(0, 9000) || "";
+  const page = document.body?.innerText?.slice(0, 9000) || "";
   const visible = el => {
     if (!el) return false;
     const r = el.getBoundingClientRect();
@@ -23,15 +23,24 @@ return (() => {
     ["www.twitch.tv", "twitch.tv", "m.twitch.tv"].includes(host) &&
     location.pathname.toLowerCase().replace(/\/$/, "") === "/" + key;
   if (!target) return blank("navigation");
-  if (/confirm you.re not a bot|unusual traffic|verifica que no eres un robot|verify you are human|demuestra que no eres un robot/i.test(body) ||
+  // Inspect visible dialogs separately. Long feeds can place a late message
+  // beyond the body sample. Return only the category to the test harness.
+  const dialogs = Array.from(document.querySelectorAll(
+    '[role="dialog"],[role="alertdialog"],dialog[open],ytd-enforcement-message-view-model,ytm-enforcement-message-view-model'
+  )).filter(visible).slice(0,4).map(el => el.innerText?.slice(0,1500) || "").join("\n");
+  const body = page + "\n" + dialogs;
+  if (/confirm you.re not a bot|unusual traffic|(?:verifica|demuestra|confirmar?) que no eres un (?:robot|bot)|verify you are human/i.test(body) ||
       any('iframe[src*="recaptcha"],iframe[src*="hcaptcha"]')) return blank("verification");
   if (/before you continue to youtube|antes de (continuar|ir) (a|en) youtube/i.test(body)) return blank("consent");
-  if (/ad blockers (are not|aren.t) allowed|disable your ad blocker|desactiva (tu |el )?bloqueador|bloqueadores de anuncios (no están|infringen)/i.test(body))
+  const notice = body.replace(/\s+/g," ");
+  if (/ad blockers (?:are not allowed|aren.t allowed|violate)|disable your ad blocker|desactiva (tu |el )?bloqueador|bloqueadores de anuncios (no están|infringen)|no se permiten (?:los )?bloqueadores de anuncios/i.test(notice) ||
+      /(?:video )?player (?:will be|is) blocked (?:after|in) (?:[1-9]|one|two|three) (?:more )?videos?\b/i.test(notice) ||
+      /reproductor(?: de v[ií]deos?)? (?:se bloqueará|quedará bloqueado) (?:después de|tras|en) (?:ver )?(?:[1-9]|un|dos|tres) v[ií]deos?\b/i.test(notice))
     return blank("warning");
   if (any(isYT ?
-    ".ad-showing,.ad-interrupting,.ytp-ad-player-overlay,.ytp-ad-skip-button-container,.ytp-ad-preview-container,ytm-ad-player-overlay-renderer" :
+    ".ad-showing,.ad-interrupting,.ytp-ad-player-overlay,.ytp-ad-skip-button-container,.ytp-ad-preview-container,.ytp-ad-badge,.ytp-ad-text,.ytp-ad-skip-button,.ytp-skip-ad-button,ytm-ad-player-overlay-renderer" :
     '[data-a-target="video-ad-label"],[data-a-target="player-overlay-ad-countdown"],[data-test-selector="ad-countdown"],[data-a-target="video-ad-countdown"],[data-a-target="ad-countdown"],.ad-break-in-progress') ||
-    /(?:ad|anuncio)\s+\(?[1-9]\s+(?:of|de)\s+[1-9]|commercial break in progress|pausa publicitaria en curso/i.test(body) ||
+    /\b(?:ad|anuncio|publicidad)\s+\(?[1-9]\s+(?:of|de)\s+[1-9]|commercial break in progress|pausa publicitaria en curso/i.test(body) ||
     /^(?:advertisement|ad|anuncio|publicidad)\s*[·•\-–:]?\s*\(?\d{1,2}:\d{2}\)?\s*$/im.test(body))
     return blank("ad");
   if (/this channel is (currently )?offline|este canal está desconectado|stream has ended|transmisión ha finalizado/i.test(body))

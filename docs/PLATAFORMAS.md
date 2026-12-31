@@ -123,7 +123,7 @@ Las cifras entre sistemas operativos miden hitos distintos. Consulta el método 
 ## Diferencias entre plataformas
 
 - **WebKit** recibió 102.353 reglas declarativas de dominios y rutas seleccionadas. El panel muestra el tamaño del conjunto preparado. **Android y Windows** cargaron 118.839 reglas en el filtro de Blood. Los contadores corresponden a solicitudes individuales. En Android se solicitó dos veces el mismo anuncio y una vez el píxel de seguimiento. El panel marcó dos intentos de publicidad y uno de rastreo. El servidor solo recibió el anuncio y el píxel al pausar el filtro.
-- **YouTube y Twitch** se probaron en Windows en sesiones independientes de las comprobaciones locales. En las series finales se observaron cinco vídeos seguidos y diez directos, sin señales publicitarias visibles durante las muestras. El informe incluye el primer fallo en YouTube y la pausa breve de Twitch. En las nuevas plataformas se ha comprobado reproducción local con el bloqueo activado. Los servicios reales pueden variar según región, cuenta y momento.
+- **YouTube y Twitch** se probaron en [Windows](PRUEBAS.md) en sesiones independientes de las comprobaciones locales. En las series finales se observaron cinco vídeos seguidos y diez directos sin señales publicitarias visibles durante las muestras. En el [simulador de iPhone](PRUEBAS.md#vídeo-en-el-simulador-de-iphone) se confirmaron los diez directos de Twitch. YouTube solicitó una verificación en el primer vídeo. Las pruebas de vídeo de Mac, Android y Linux usan un servidor local. Los servicios reales pueden variar según región, cuenta y momento.
 - Se [compilaron las bibliotecas del **núcleo común**](https://github.com/donttellmeimcute/mochi-browser/actions/runs/52903768638) y pasaron las 36 pruebas tanto en máquina virtual como en código nativo. Las pruebas de integración comprueban 80 decisiones sobre publicidad y reproducción, las 2.231 entidades de Blink, 300 entradas HTML malformadas y el aislamiento de los contadores entre pestañas.
 
 ## Capturas de las sesiones
@@ -139,4 +139,4 @@ Las cifras entre sistemas operativos miden hitos distintos. Consulta el método 
   <img src="plataformas/iphone-lectura.png" width="23%" alt="Lector de artículos en iPhone">
 </p>
 
-[Volver al inicio](../README.md) · [Arquitectura](PORTING.md) · [Pruebas en Windows](PRUEBAS.md)
+[Volver al inicio](../README.md) · [Arquitectura](PORTING.md) · [Vídeo en Windows y iPhone](PRUEBAS.md)

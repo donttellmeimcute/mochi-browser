@@ -2,6 +2,17 @@ const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 const source = fs.readFileSync(path.join(__dirname, "probe.js"), "utf8");
+const fixture = fs.readFileSync(path.join(__dirname, "local.js"), "utf8");
+const policy = ["privacy.js", "placements.js", "video.js"].map(file =>
+  fs.readFileSync(path.join(__dirname,"../../desktop",file),"utf8")).join("\n")
+  .replace("__SESSION_WORDS__","1,2,3,4")
+  .replace("__VIDEO_HOSTS__",'["m.youtube.com"]')
+  .replace("__COSMETIC_HOSTS__",'["m.youtube.com","m.twitch.tv"]');
+// Only loopback pages may run the local fixture. Verify parsing and the guard.
+const local = new Function("window","caseName","isTwitch",
+  fixture.replace("/* MOCHI_OBSERVE */",()=>source).replace("/* MOCHI_POLICY */",()=>policy));
+assert.equal(local({location:new URL("https://example.invalid/player")},"matching",false),"notLocal");
+assert.equal(local({location:new URL("http://127.0.0.1:18756/home")},"matching",false),"notLocal");
 const observe = new Function("location", "service", "key", "start", "document",
   "innerWidth", "innerHeight", "getComputedStyle", source);
 const clip = "https://m.youtube.com/watch?v=example";
@@ -12,11 +23,12 @@ const player = {getBoundingClientRect: () => box, clientWidth:350, clientHeight:
   videoWidth:1280, currentSrc:"local-fixture", currentTime:6.7, duration:20.8,
   paused:true, ended:false, muted:false, play:async()=>{ starts++; },
   getVideoPlaybackQuality:()=>({totalVideoFrames:174})};
-function sample(address, text="", selector="", start=false, current=player) {
+function sample(address, text="", selector="", start=false, current=player, dialog=null) {
   const youtube = !address.includes("twitch.tv");
   const doc = {
     body:{innerText:text},
-    querySelectorAll: css => css === "video" && current ? [current]
+    querySelectorAll: css => dialog && css.includes('[role="dialog"]') ? [dialog]
+      : css === "video" && current ? [current]
       : selector && css.includes(selector) ? [player] : []
   };
   return observe(new URL(address), youtube ? "youtube" : "twitch",
@@ -26,6 +38,15 @@ for (const [url, text, selector, status] of [
   [clip, "Sign in to confirm you’re not a bot", "", "verification"],
   [clip, "Before you continue to YouTube", "", "consent"],
   [clip, "Ad blockers are not allowed", "", "warning"],
+  [clip, "Video player will be blocked after 3 videos", "", "warning"],
+  [clip, "El reproductor de vídeo se bloqueará después de 3 vídeos", "", "warning"],
+  [clip, "El reproductor se bloqueará tras ver 2 videos", "", "warning"],
+  [clip, "El reproductor quedará bloqueado después de un vídeo", "", "warning"],
+  [clip, "Ad blockers violate YouTube’s Terms of Service", "", "warning"],
+  [clip, "No se permiten bloqueadores de anuncios en YouTube", "", "warning"],
+  [clip, "Inicia sesión para confirmar que no eres un bot", "", "verification"],
+  [clip, "", ".ytp-ad-badge", "ad"],
+  [clip, "", ".ytp-skip-ad-button", "ad"],
   [clip, "", ".ad-showing", "ad"],
   [clip, "Anuncio 2 de 3", "", "ad"],
   [clip, "Video unavailable", "", "unavailable"],
@@ -39,6 +60,14 @@ for (const [url, text, selector, status] of [
   ["https://accounts.google.com/", "", "", "authentication"],
   ["https://consent.youtube.com/", "", "", "consent"]
 ]) assert.equal(sample(url,text,selector,true).outcome,status);
+// A visible dialog can be appended after a long list of video suggestions.
+const popup = {innerText:"Video player will be blocked after\n3 videos",getBoundingClientRect:()=>box};
+assert.equal(sample(clip,"x".repeat(12000),"",true,player,popup).outcome,"warning");
+assert.equal(sample(clip,"","",false,player,{...popup,getBoundingClientRect:()=>({...box,width:0})}).outcome,"player");
+for (const ordinary of ["3 vídeos nuevos","Siguiente video · 1 de 3","Unidad 1 de 3",
+                         "We upload 1 of 3 clips","YouTube · 3 videos", "Mi lista de anuncios favoritos"]) {
+  assert.equal(sample(clip,ordinary).outcome,"player");
+}
 assert.equal(sample(clip,"","",true,null).outcome,"noPlayer");
 assert.equal(sample(clip,"","",true,{...player,error:true}).outcome,"mediaError");
 assert.equal(starts,0);

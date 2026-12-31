@@ -56,6 +56,46 @@ private let gates: Set<String> = ["verification", "authentication", "consent", "
 
 @MainActor
 extension Browser {
+    // Separate from the public sample. Exercise the installed scripts against
+    // local DOM fixtures, including the case the player cannot be used.
+    private func checkLocalVideo(_ observer: String, _ tab: UInt64, _ done: URL) async throws {
+        let fixture = String(decoding:try Engine.resource("qa-local.js"),as:UTF8.self)
+        for name in ["matching","different","restricted","twitch"] {
+            let local = "http://127.0.0.1:18756/player?sample=" + name
+            send("go",local)
+            for _ in 0..<400 {
+                if activePage?.url?.absoluteString == local && activePage?.title == "Prueba multimedia"
+                    && activePage?.isLoading == false { break }
+                try await Task.sleep(nanoseconds:100_000_000)
+            }
+            guard current?.id == tab, ready, installed == total, !filterError,
+                  let page = activePage, page.url?.absoluteString == local,
+                  page.title == "Prueba multimedia", !page.isLoading,
+                  !page.configuration.websiteDataStore.isPersistent,
+                  let script = page.configuration.userContentController.userScripts.first?.source,
+                  script.contains("adPlacements"), script.contains("ytm-ad-slot-renderer")
+            else { throw BrowserError.badState }
+            let js = fixture.replacingOccurrences(of:"/* MOCHI_OBSERVE */",with:observer)
+                .replacingOccurrences(of:"/* MOCHI_POLICY */",with:script)
+            let result = try await page.callAsyncJavaScript(js,
+                arguments:["caseName":name,"isTwitch":name=="twitch"],in:nil,contentWorld:.defaultClient)
+            let code = result as? String
+            if code != "ok" {
+                let problem = String((code ?? "invalid").filter { $0.isLetter }.prefix(40))
+                try "FAIL local \(name) \(problem)\n".write(to:done,atomically:true,encoding:.utf8)
+                return
+            }
+            _ = try await page.evaluateJavaScript("document.getElementById('go').click(); true")
+            for _ in 0..<150 {
+                if page.title == "Vídeo activo" { break }
+                try await Task.sleep(nanoseconds:100_000_000)
+            }
+            guard current?.id == tab, page.title == "Vídeo activo" else { throw BrowserError.badState }
+        }
+        try "PASS 4 local WebKit video scenarios, warnings, ad slots, tracking and protected playback\n"
+            .write(to:done,atomically:true,encoding:.utf8)
+    }
+
     private func measurePublicVideo(_ key: String, expected: Double?, tab: UInt64, js: String) async -> Observation {
         let yt = expected != nil
         let service = yt ? "youtube" : "twitch"
@@ -225,7 +265,11 @@ extension Browser {
             encoder.outputFormatting = [.prettyPrinted,.sortedKeys]
             var rows = [Observation]()
             guard let scope = ProcessInfo.processInfo.environment["MOCHI_MEDIA_SCOPE"],
-                  ["both","youtube","twitch"].contains(scope) else { throw BrowserError.badState }
+                  ["both","youtube","twitch","local"].contains(scope) else { throw BrowserError.badState }
+            if scope == "local" {
+                try await checkLocalVideo(js,tab,done)
+                return
+            }
             var tasks = [[(String,Double?)]]()
             if scope != "twitch" { tasks.append(clips.map { ($0.0, Optional($0.1)) }) }
             if scope != "youtube" { tasks.append(channels.map { ($0, nil) }) }

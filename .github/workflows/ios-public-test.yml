@@ -7,6 +7,7 @@ on:
         type: choice
         default: both
         options:
+          - local
           - both
           - twitch
           - youtube
@@ -39,16 +40,17 @@ jobs:
           ditto -x -k dist/Mochi-0.2.0-Xcode.zip build/public-video
           cp tests/ios-media/PublicVideo.swift build/public-video/Sources/LocalTest.swift
           cp tests/ios-media/probe.js build/public-video/Generated/MochiData/qa-public.js
+          cp tests/ios-media/local.js build/public-video/Generated/MochiData/qa-local.js
           echo "MOCHI_TEST_PROJECT=$PWD/build/public-video/Mochi.xcodeproj" >> "$GITHUB_ENV"
       - name: Comprobar la serie elegida con un único perfil temporal
         env:
           SIMCTL_CHILD_MOCHI_MEDIA_SCOPE: ${{ inputs.service }}
         run: bash platforms/apple/test.sh simulator
       - name: Resumir el avance y los límites de cada reproducción
-        if: "!cancelled()"
+        if: "!cancelled() && inputs.service != 'local'"
         run: python3 tests/ios-media/report.py build/captures/simulator/public-media.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: "!cancelled()"
+        if: "!cancelled() && inputs.service != 'local'"
         with:
           name: iPhone-public-video
           path: build/captures/simulator/public-media.json
