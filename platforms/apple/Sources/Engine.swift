@@ -66,6 +66,7 @@ private extension Data {
 @MainActor
 final class Engine {
     private var handle: UInt64 = 0
+    private var hasReaderEntities = false
     private let decoder = JSONDecoder()
     private let encoder = JSONEncoder()
     private let settingsURL: URL
@@ -89,12 +90,10 @@ final class Engine {
         cosmetic = String(decoding: try Self.resource("video.js"), as: UTF8.self)
         sites = try decoder.decode(Sites.self, from: Self.resource("hosts.json"))
         groups = try decoder.decode([FilterGroup].self, from: Self.resource("filters.json"))
-        let suffixes = try Self.resource("suffixes.dat")
-        let entities = try Self.resource("html_entity_names.csv")
-        handle = suffixes.withBytes { mochi_open($0,$1) }
+        // WebKit handles third-party matching on Apple platforms. Browser
+        // commands and the reader never consult the native public suffix table.
+        handle = mochi_open(nil, 0)
         guard blood_last_trap_code()==0, handle != 0 else { throw BrowserError.engine }
-        let total = entities.withBytes { mochi_entities(handle,$0,$1) }
-        guard blood_last_trap_code()==0, total == 2231 else { throw BrowserError.missingData }
         if let prefs = try? Data(contentsOf: settingsURL, options: .mappedIfSafe), prefs.count <= 2_097_152 {
             _ = prefs.withBytes { mochi_config(handle,$0,$1) }
             guard blood_last_trap_code()==0 else { throw BrowserError.engine }
@@ -134,6 +133,12 @@ final class Engine {
     }
 
     func reader(_ html: String) throws -> [Block] {
+        if !hasReaderEntities {
+            let entities = try Self.resource("html_entity_names.csv")
+            let total = entities.withBytes { mochi_entities(handle,$0,$1) }
+            guard blood_last_trap_code()==0, total == 2231 else { throw BrowserError.missingData }
+            hasReaderEntities = true
+        }
         let length = Data(html.utf8).withBytes { mochi_reader(handle,$0,$1) }
         return try take(length, [Block].self)
     }
