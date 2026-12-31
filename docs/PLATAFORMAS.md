@@ -87,7 +87,18 @@ Los tiempos se obtienen con `adb shell am start -W`. Se usa `TotalTime` cuando e
 
 En el [simulador de iPhone 16 Pro con iOS 18.6](plataformas/arranque-iphone.json), la mediana de cinco aperturas de la aplicación distribuida fue de **2.425,7 ms**. La media fue de 2.539,9 ms. [XCTest](../tests/portable/ReleaseTests.swift) midió hasta que el primer fotograma respondía a la interacción con `XCTApplicationLaunchMetric(waitUntilResponsive: true)`. Se había completado una sesión previa. Un iPhone físico puede ofrecer tiempos distintos.
 
-El objetivo de 500 ms se cumplió en parte de las mediciones. Las cifras no son directamente comparables entre sistemas, dado que las herramientas detectan hitos distintos.
+Después de la publicación de 0.2.0 comparamos dos compilaciones de iPhone en modo Release. La 4 prepara las listas de WebKit después de mostrar el inicio, agrupa los cambios del contador y carga la tabla de entidades HTML cuando se abre el lector. Si se solicita una página antes de que estén listas las reglas, la navegación queda en espera.
+
+Cada fila corresponde a un simulador de iPhone 17 Pro ARM64. Medimos cinco aperturas de cada compilación en el mismo Mac y alternamos el orden entre los dos equipos. Las cifras son medianas hasta el primer fotograma que responde a la interacción.
+
+| Simulador | Orden | Compilación 3 | Compilación 4 | Reducción |
+| --- | --- | ---: | ---: | ---: |
+| [iOS 26.2](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53023150314) | 3 → 4 | 3.886,4 ms | 3.345,7 ms | 13,9 % |
+| [iOS 26.5](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53023260193) | 4 → 3 | 3.720,1 ms | 3.169,4 ms | 14,8 % |
+
+Ninguna de las [20 aperturas](plataformas/arranque-iphone-26.json) bajó de 500 ms. La prueba de navegación local de la compilación 4 verificó las 102.353 reglas de WebKit, la pausa por sitio, el lector, las pestañas, los favoritos, el historial y la reproducción de vídeo. Los resultados del simulador no permiten estimar el tiempo en un teléfono físico.
+
+Las cifras entre sistemas operativos miden hitos distintos. Consulta el método de cada plataforma antes de compararlas con el objetivo de 500 ms.
 
 ## Diferencias entre plataformas
 

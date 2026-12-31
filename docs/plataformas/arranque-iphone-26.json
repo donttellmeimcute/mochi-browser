@@ -1,0 +1,92 @@
+{
+  "version": "0.2.0",
+  "configuration": "Release",
+  "metric": "XCTApplicationLaunchMetric(waitUntilResponsive: true)",
+  "comparison_workflow": "fd9d424e5604bb2942ff9028440a3d715efec749",
+  "runs": [
+    {
+      "workflow_run": 53023150314,
+      "artifact_sha256": "6556f361a36c42136122b4596044edbb7b2807bbe163be27ddcc34d72016ea3d",
+      "navigation_test": "PASS 102353 rules, WebKit, third-party requests, pause, reader, tabs, bookmarks, history, video frames",
+      "device": {
+        "platform": "iOS Simulator",
+        "architecture": "arm64",
+        "osVersion": "26.2",
+        "deviceName": "iPhone 17 Pro"
+      },
+      "measurements": [
+        {
+          "build": 3,
+          "passed": 2,
+          "samples_ms": [
+            4240.548,
+            3886.362,
+            3832.319,
+            3964.522,
+            3375.391
+          ],
+          "median_ms": 3886.362,
+          "mean_ms": 3859.828,
+          "below_500ms": 0
+        },
+        {
+          "build": 4,
+          "passed": 2,
+          "samples_ms": [
+            3587.674,
+            3647.328,
+            2774.355,
+            3050.572,
+            3345.728
+          ],
+          "median_ms": 3345.728,
+          "mean_ms": 3281.131,
+          "below_500ms": 0
+        }
+      ],
+      "median_change_percent": -13.91
+    },
+    {
+      "workflow_run": 53023260193,
+      "artifact_sha256": "9062ab29aab353afe703af43603b6f1e5115a3f9b1aea8baeb8249d70a4e5684",
+      "navigation_test": "PASS 102353 rules, WebKit, third-party requests, pause, reader, tabs, bookmarks, history, video frames",
+      "device": {
+        "platform": "iOS Simulator",
+        "architecture": "arm64",
+        "osVersion": "26.5",
+        "deviceName": "iPhone 17 Pro"
+      },
+      "measurements": [
+        {
+          "build": 4,
+          "passed": 2,
+          "samples_ms": [
+            2824.61,
+            4284.766,
+            3169.357,
+            3625.033,
+            3165.649
+          ],
+          "median_ms": 3169.357,
+          "mean_ms": 3413.883,
+          "below_500ms": 0
+        },
+        {
+          "build": 3,
+          "passed": 2,
+          "samples_ms": [
+            3419.761,
+            3916.264,
+            3457.172,
+            5239.038,
+            3720.058
+          ],
+          "median_ms": 3720.058,
+          "mean_ms": 3950.459,
+          "below_500ms": 0
+        }
+      ],
+      "median_change_percent": -14.8
+    }
+  ]
+}
