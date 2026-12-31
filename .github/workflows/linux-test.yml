@@ -1,0 +1,68 @@
+name: Verificar la instalación de los paquetes de Linux
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: Número de ejecución de linux.yml que produjo los paquetes
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, arch: amd64 }
+          - { runner: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 18
+    env:
+      WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Comprobar la procedencia de los paquetes
+        env:
+          SOURCE_RUN: ${{ inputs.source_run }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" |
+            jq -e --arg repo "$GITHUB_REPOSITORY" '
+              .event == "workflow_dispatch" and .path == ".github/workflows/linux.yml"
+              and .head_branch == "main" and .head_repository.full_name == $repo
+              and .conclusion == "success"'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Linux-${{ matrix.arch }}
+          path: dist
+          run-id: ${{ inputs.source_run }}
+          github-token: ${{ github.token }}
+      - name: Instalar la aplicación y sus dependencias en el equipo temporal
+        run: |
+          sha256sum dist/*
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool dbus-x11 fonts-dejavu-core desktop-file-utils
+          sudo apt-get install -y --install-recommends "./dist/mochi-browser_0.2.0_$(dpkg --print-architecture).deb"
+          test "$(command -v mochi-browser)" = /usr/bin/mochi-browser
+          dpkg-query -W mochi-browser
+          desktop-file-validate /usr/share/applications/mochi-browser.desktop
+          test -s /usr/share/icons/hicolor/512x512/apps/mochi-browser.png
+      - name: Probar el lanzador, la sesión y el vídeo desde la instalación
+        run: |
+          dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/portable/linux_launch.py /usr/bin/mochi-browser
+          dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/portable/linux_ui.py /usr/lib/mochi-browser build/installed
+      - name: Abrir la versión portátil de forma independiente
+        run: |
+          sudo apt-get remove -y mochi-browser
+          test ! -e /usr/bin/mochi-browser
+          test ! -e /usr/lib/mochi-browser/libmochi_core.so
+          mkdir -p "build/Aplicación portátil"
+          tar xzf "dist/Mochi-0.2.0-linux-$(dpkg --print-architecture).tar.gz" -C "build/Aplicación portátil"
+          dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/portable/linux_launch.py "build/Aplicación portátil/Mochi/mochi-browser"
