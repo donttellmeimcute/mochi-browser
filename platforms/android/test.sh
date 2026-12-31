@@ -16,7 +16,7 @@ fi
 mkdir -p build/captures
 sdkmanager "$image" "emulator" > build/system-images.log
 echo no | avdmanager create avd -n Mochi -k "$image" --device pixel_6
-python3 tests/portable/fixture.py &
+MOCHI_DISPOSABLE_AVD=1 python3 tests/portable/fixture.py &
 server=$!
 emulator -avd Mochi -port 5582 -memory 3072 -cores 4 -no-window -no-boot-anim -no-snapshot -no-audio \
     -camera-back none -camera-front none -gpu swiftshader_indirect -accel on \

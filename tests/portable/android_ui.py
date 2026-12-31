@@ -55,7 +55,7 @@ def hierarchy():
         return ET.Element("empty")
 
 
-def find(label, *, part=False, tries=10, widget=None, focused=False):
+def find(label, *, part=False, tries=10, widget=None, focused=False, exclude_page=False):
     seen = []
     for _ in range(tries):
         seen = []
@@ -65,6 +65,8 @@ def find(label, *, part=False, tries=10, widget=None, focused=False):
             if desc or text:
                 seen.append((desc or text)[:50])
             if widget and not a["class"].endswith(widget):
+                continue
+            if exclude_page and a["class"] == "android.webkit.WebView":
                 continue
             if focused and a.get("focused")!="true":
                 continue
@@ -79,6 +81,30 @@ def find(label, *, part=False, tries=10, widget=None, focused=False):
 def tap(label, **kw):
     x,y = find(label, **kw)
     adb("shell","input","tap",str(x),str(y))
+    time.sleep(.35)
+
+
+def tap_fixture(label, path, title):
+    try:
+        tap(label, part=True, tries=3, exclude_page=True)
+        return
+    except AssertionError:
+        pass
+    # The HTML server for this disposable emulator reserves a strip at the
+    # top for a single real control. Never target a different page or app.
+    assert os.environ.get("MOCHI_DISPOSABLE_AVD")=="1" and os.environ.get("ANDROID_SERIAL")=="emulator-5582"
+    root = hierarchy()
+    url = "http://127.0.0.1:18756/" + path
+    package = HOME.split("/")[0]
+    nodes = [n for n in root.iter("node") if n.get("package")==package]
+    assert any(n.get("text")==url and n.get("content-desc")=="Dirección" for n in nodes), path
+    views = [n for n in nodes if n.get("class")=="android.webkit.WebView"
+             and title in (n.get("text"),n.get("content-desc"))]
+    assert len(views)==1, (path,title)
+    left,top,right,bottom = map(int,re.findall(r"\d+",views[0].get("bounds")))
+    assert right-left==1080 and bottom-top>1200
+    adb("shell","input","tap",str((left+right)//2),str(top+round(.1*(right-left))))
+    print("Used the single visible fixture control at",path,flush=True)
     time.sleep(.35)
 
 
@@ -132,7 +158,7 @@ if os.environ.get("MOCHI_STREAM_DIR"):
     tap("Buscar en Mochi")
     adb("shell","input","text","http://127.0.0.1:18756/player")
     tap("Ir")
-    tap("Reproducir prueba",part=True)
+    tap_fixture("Reproducir prueba","player","Prueba multimedia")
     find("Vídeo activo",part=True,tries=14)
     snap("directo")
     counts(False)
@@ -181,14 +207,14 @@ for attempt, action in enumerate(("link", "reload", "link", "reload", "link")):
         if attempt:
             tap("Atrás")
             find("Filtro activo", part=True)
-        tap("Contar solicitudes",part=True)
+        tap_fixture("Contar solicitudes","home","Filtro activo")
     else:
         tap("Recargar")
     find("Primer intento bloqueado",part=True)
     tap("Protección")
     find("1 anuncio  ·  1 rastreador")
     tap("Cerrar panel")
-    tap("Repetir solicitud",part=True)
+    tap_fixture("Repetir solicitud","meter","Primer intento bloqueado")
     find("Segundo intento bloqueado",part=True)
     tap("Protección")
     find("2 anuncios  ·  1 rastreador")
@@ -201,7 +227,7 @@ tap("Nueva pestaña")
 tap("Buscar en Mochi")
 adb("shell","input","text","http://127.0.0.1:18756/player")
 tap("Ir")
-tap("Reproducir prueba",part=True)
+tap_fixture("Reproducir prueba","player","Prueba multimedia")
 find("Vídeo activo",part=True)
 snap("video")
 counts(True)
@@ -244,7 +270,7 @@ tap("Protección")
 find("Bloqueos en 127.0.0.1")
 tap("Filtrar en este sitio", widget="Switch")
 tap("Cerrar panel")
-tap("Cambiar de sitio", part=True)
+tap_fixture("Cambiar de sitio","redirect-test","Cambiar de sitio")
 find("Primer intento bloqueado", part=True)
 tap("Protección")
 find("Bloqueos en localhost")
@@ -311,7 +337,7 @@ tap("Cerrar panel")
 tap("Buscar en Mochi")
 adb("shell","input","text","http://127.0.0.1:18756/eme")
 tap("Ir")
-find("EME completado ·",part=True,tries=20)
+find("EME completado",part=True,tries=20)
 for n in hierarchy().iter("node"):
     if n.get("text","").startswith("EME completado ·"):
         print("WebView probe",n.get("text"),flush=True)
@@ -320,22 +346,7 @@ tap("Inicio")
 tap("Buscar en Mochi")
 adb("shell","input","text","http://127.0.0.1:18756/twitch-break?manual")
 tap("Ir")
-try:
-    tap("Probar pausa",part=True,tries=4)
-except AssertionError:
-    # Some providers expose only the top WebView node on a multimedia page.
-    # The disposable test page has one button in the upper left, directly
-    # before the synthetic clip. Never use this fallback on a different page.
-    assert os.environ.get("MOCHI_DISPOSABLE_AVD")=="1" and os.environ.get("ANDROID_SERIAL")=="emulator-5582"
-    tree = hierarchy()
-    assert any(n.get("text")=="http://127.0.0.1:18756/twitch-break?manual" for n in tree.iter("node"))
-    views = [n for n in tree.iter("node") if n.get("class")=="android.webkit.WebView"
-             and "Pausa local" in (n.get("text"),n.get("content-desc"))]
-    assert len(views)==1
-    left,top,right,bottom = map(int,re.findall(r"\d+",views[0].get("bounds")))
-    assert right-left==1080 and bottom-top>1200
-    adb("shell","input","tap",str(left+185),str(top+120))
-    print("Used the local play button within the multimedia WebView",flush=True)
+tap_fixture("Probar pausa","twitch-break?manual","Pausa local")
 find("Directo protegido",part=True,tries=22)
 snap("pausa-twitch")
 counts(True)

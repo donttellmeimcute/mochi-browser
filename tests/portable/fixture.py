@@ -123,7 +123,7 @@ class Handler(BaseHTTPRequestHandler):
         elif name == "/redirect-test":
             page = """<!doctype html><html lang="es"><meta charset="utf-8">
             <meta name="viewport" content="width=device-width,initial-scale=1">
-            <title>Salto entre sitios</title>
+            <title>Cambiar de sitio</title>
             <p style="margin:15%;font:18px system-ui"><a href="/to-meter">Cambiar de sitio</a></p></html>"""
             content, data = "text/html; charset=utf-8", page.encode()
         elif name == "/graphics":
@@ -147,7 +147,7 @@ class Handler(BaseHTTPRequestHandler):
               document.body.appendChild(item);
             }});
             const ad = n => test('script','/ads/creative.js?attempt='+n);
-            const report = text => document.getElementById('state').textContent = text;
+            const report = text => document.getElementById('state').textContent = document.title = text;
             const button = document.getElementById('again');
             async function start() {{
               const one = await ad(1);
@@ -208,13 +208,24 @@ class Handler(BaseHTTPRequestHandler):
             <meta name="viewport" content="width=device-width,initial-scale=1">
             <title>Fresa</title><style>body{{background:#fff9fa;color:#59273b;margin:10%;font:18px system-ui}}</style>
             <script src="/ok.js"></script>
-            <script src="http://localhost:{self.server.server_port}/ads/creative.js"></script>
             <article><h1>Un jardín de fresas</h1><p>Prueba de lectura de Mochi. 🍓</p>
             <p>Las plantas de fresa se pueden cultivar en macetas. La primera flor blanca da paso a una pequeña fruta verde.</p>
-            </article><img id="pixel" alt="" src="http://localhost:{self.server.server_port}/tracking/pixel.gif">
-            <script>window.addEventListener('load',() => {{
-              const ok = window.control && !window.promo && !document.getElementById('pixel').naturalWidth;
-              const paused = window.control && window.promo && document.getElementById('pixel').naturalWidth;
+              </article>
+              <script>window.addEventListener('load',async () => {{
+                // On older WebViews the speculative loader may request a
+                // parser-inserted script twice. Issue exactly one of each after
+                // parsing and require both observable success/error callbacks.
+                const request = (tag, url) => new Promise(resolve => {{
+                  const item = document.createElement(tag);
+                  item.onload = () => resolve(true);
+                  item.onerror = () => resolve(false);
+                  item.src = "http://localhost:{self.server.server_port}"+url;
+                  document.body.appendChild(item);
+                }});
+                const creative = await request("script","/ads/creative.js");
+                const pixel = await request("img","/tracking/pixel.gif");
+                const ok = window.control && !window.promo && !creative && !pixel;
+                const paused = window.control && window.promo && creative && pixel;
               document.title = ok ? 'Filtro activo' : paused ? 'Filtro en pausa' : 'Filtro incompleto';
               const result = document.createElement('p');
               result.textContent = document.title;
@@ -232,6 +243,21 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_error(404)
             return
+        if os.environ.get("MOCHI_DISPOSABLE_AVD")=="1" and name in (
+                "/home","/meter","/redirect-test","/player","/twitch-break"):
+            # On some emulator runs accessibility exposes the document title
+            # but no descendants. Give the single test action a stable hit box
+            # within the local viewport. The control still gets a real tap.
+            style = b"""<style>
+                body{padding-top:18vw!important}
+                a[href='/meter'],a[href='/to-meter'],#again,#go,header button{
+                  position:fixed!important;box-sizing:border-box!important;display:block!important;
+                  left:5vw!important;top:3vw!important;width:90vw!important;height:14vw!important;
+                  padding:0!important;margin:0!important;line-height:14vw!important;text-align:center;
+                  background:#fff0f7;border:1px solid #ef9bbc;border-radius:1rem;z-index:20;
+                }
+                </style>"""
+            data = data.replace(b"<title>",style+b"<title>",1)
         self.send_response(200)
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Type", content)
