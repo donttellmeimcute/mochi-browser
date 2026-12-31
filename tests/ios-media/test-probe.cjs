@@ -41,6 +41,23 @@ assert.equal(sample(clip,"","",true,{...player,error:true}).outcome,"mediaError"
 assert.equal(starts,0);
 assert.equal(sample(live,"EN DIRECTO").live,true);
 assert.equal(sample(live,"Recent highlights").live,false);
+assert.equal(sample(live + "/videos").outcome,"navigation");
+for (const duration of [NaN,0,60]) {
+  const vod = sample(live,"","",false,{...player,duration,seekable:{length:1,end:()=>200}});
+  assert.equal(vod.indefinite,false);
+  assert.equal(vod.edge,-1);
+  assert.equal(vod.currentBroadcast,false);
+}
+const stream = {...player,duration:Infinity,seekable:{length:2,end:i=>i===1?119:75},
+  requestVideoFrameCallback:fn=>fn(),getStartDate:()=>new Date(Date.now()-12000)};
+const first = sample(live,"","",false,stream);
+assert.equal(first.indefinite,true);
+assert.equal(first.edge,119);
+assert.equal(first.currentBroadcast,true);
+assert.equal(first.presented,0);
+assert.equal(sample(live,"","",false,stream).presented,1);
+assert.equal(sample(live,"","",false,{...stream,getStartDate:()=>new Date(0)}).currentBroadcast,false);
+assert.equal(sample(clip,"","",false,stream).indefinite,false);
 const before = player.currentTime;
 const data = sample(clip,"","",true);
 assert.equal(data.time,before);

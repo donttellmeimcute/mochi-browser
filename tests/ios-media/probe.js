@@ -13,14 +13,15 @@ return (() => {
       s.visibility !== "hidden" && s.opacity !== "0";
   };
   const any = css => Array.from(document.querySelectorAll(css)).some(visible);
-  const blank = outcome => ({outcome, time:0, duration:0, frames:0, width:0, ended:false, live:false});
+  const blank = outcome => ({outcome, time:0, duration:0, frames:0, width:0, ended:false, live:false,
+    indefinite:false, edge:-1, currentBroadcast:false, presented:0});
   if (["consent.youtube.com","consent.google.com"].includes(host)) return blank("consent");
   if (["accounts.google.com", "id.twitch.tv"].includes(host)) return blank("authentication");
   const target = isYT ?
     ["www.youtube.com", "m.youtube.com", "youtube.com"].includes(host) &&
       location.pathname === "/watch" && new URL(location.href).searchParams.get("v") === key :
     ["www.twitch.tv", "twitch.tv", "m.twitch.tv"].includes(host) &&
-      location.pathname.split("/")[1].toLowerCase() === key;
+    location.pathname.toLowerCase().replace(/\/$/, "") === "/" + key;
   if (!target) return blank("navigation");
   if (/confirm you.re not a bot|unusual traffic|verifica que no eres un robot|verify you are human|demuestra que no eres un robot/i.test(body) ||
       any('iframe[src*="recaptcha"],iframe[src*="hcaptcha"]')) return blank("verification");
@@ -48,8 +49,39 @@ return (() => {
   }
   const live = !isYT && (any('[data-a-target="live-indicator"],[data-a-target="player-overlay-live-indicator"],[data-test-selector="live-indicator"]') ||
     /^(LIVE|EN VIVO|EN DIRECTO)\s*$/im.test(body.slice(0,1500)));
+  // Track one frame per observation at most. This WeakMap lives in WKWebView's
+  // isolated test world and never contains source URLs or frame contents.
+  let presented = 0;
+  if (typeof v.requestVideoFrameCallback === "function") {
+    const frames = globalThis.mochiTestFrames ??= new WeakMap();
+    if (!frames.has(v)) frames.set(v, {count:0, pending:false});
+    const state = frames.get(v);
+    presented = state.count;
+    if (!state.pending && !v.ended) {
+      state.pending = true;
+      v.requestVideoFrameCallback(() => { state.pending = false; state.count++; });
+    }
+  }
+  // A live HLS stream can have infinite duration. NaN, zero and finite
+  // on-demand durations must never be counted as that signal.
+  const indefinite = !isYT && v.duration === Infinity;
+  let edge = -1, currentBroadcast = false;
+  if (indefinite) {
+    const ranges = v.seekable;
+    if (ranges?.length) {
+      const end = ranges.end(ranges.length - 1);
+      if (Number.isFinite(end) && end > 0) edge = end;
+    }
+    if (typeof v.getStartDate === "function") {
+      try {
+        const date = v.getStartDate()?.getTime();
+        const latency = Date.now() - date - 1000 * v.currentTime;
+        currentBroadcast = latency >= -5000 && latency <= 120000;
+      } catch { /* Some media providers have no broadcast timestamp. */ }
+    }
+  }
   return {outcome:"player", time:Number.isFinite(v.currentTime) ? v.currentTime : 0,
     duration:Number.isFinite(v.duration) ? v.duration : 0, width:v.videoWidth,
     frames:v.getVideoPlaybackQuality?.().totalVideoFrames || v.webkitDecodedFrameCount || 0,
-    ended:v.ended, live};
+    ended:v.ended, live, indefinite, edge, currentBroadcast, presented};
 })();

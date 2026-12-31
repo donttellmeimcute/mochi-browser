@@ -5,9 +5,9 @@ import WebKit
 // Only the opt-in simulator test copies this file into an isolated Xcode project.
 private struct Reading: Decodable {
     let outcome: String
-    let time, duration: Double
-    let width, frames: Int
-    let ended, live: Bool
+    let time, duration, edge: Double
+    let width, frames, presented: Int
+    let ended, live, indefinite, currentBroadcast: Bool
 }
 
 private struct Observation: Encodable {
@@ -21,6 +21,12 @@ private struct Observation: Encodable {
     var maxInterval = 0.0
     var duration = 0.0
     var frames = 0
+    var presented = 0
+    var labelSamples = 0
+    var indefiniteSamples = 0
+    var currentSamples = 0
+    var edgeUpdates = 0
+    var edgeAdvance = 0.0
     var width = 0
     var live = false
     var ended = false
@@ -48,6 +54,8 @@ extension Browser {
         let start = Date()
         var requested = false
         var lastPlayhead: Double?
+        var firstEdge: Double?
+        var previousEdge: Double?
         var previous: Date?
         var firstFrame: Date?
         var lastAdvance: Date?
@@ -79,9 +87,25 @@ extension Browser {
             guard reading.outcome == "player" else { continue }
             requested = true
             row.videoSamples += 1
-            row.live = row.live || reading.live
+            if reading.live { row.labelSamples += 1 }
+            if reading.indefinite && reading.width > 0 {
+                row.indefiniteSamples += 1
+                if reading.currentBroadcast { row.currentSamples += 1 }
+                if reading.edge > 0 {
+                    if firstEdge == nil { firstEdge = reading.edge }
+                    if let previousEdge, reading.edge > previousEdge + 0.25 {
+                        row.edgeUpdates += 1
+                    }
+                    previousEdge = reading.edge
+                    row.edgeAdvance = max(0, reading.edge - (firstEdge ?? reading.edge))
+                }
+            }
+            let sliding = row.edgeUpdates >= 2 && row.edgeAdvance >= 12 && row.edgeAdvance <= 50
+            row.live = !yt && (row.labelSamples >= 2 ||
+                (row.indefiniteSamples >= 10 && (sliding || row.currentSamples >= 10)))
             row.ended = reading.ended
             row.frames = max(row.frames,reading.frames)
+            row.presented = max(row.presented,reading.presented)
             row.width = max(row.width,reading.width)
             row.duration = reading.duration
             if let previous {
@@ -101,12 +125,17 @@ extension Browser {
             previous = now
             lastPlayhead = reading.time
             if let expected, reading.ended {
-                let complete = abs(reading.duration - expected) < 2 && row.progress >= expected * 0.88
+                let complete = abs(reading.duration - expected) < 2 && row.progress >= expected * 0.88 &&
+                    (row.presented >= 2 || row.frames >= 2)
                 row.result = complete && row.maxInterval < 3 && row.maxStall < 5 ? "complete" : "incomplete"
                 break
             }
             if !yt, let firstFrame, now.timeIntervalSince(firstFrame) >= 30 {
-                row.result = row.progress >= 25 && row.maxStall < 5 && row.maxInterval < 4 ? (row.live ? "complete" : "unconfirmedLive") : "stalled"
+                let moving = !row.ended && row.progress >= 25 && row.maxStall < 5 && row.maxInterval < 4
+                let frames = row.presented >= 2 || row.frames >= 2
+                if !moving { row.result = "stalled" }
+                else if !frames { row.result = "unconfirmedFrames" }
+                else { row.result = row.live ? "complete" : "unconfirmedLive" }
                 break
             }
             row.result = firstFrame == nil ? "noFrames" : "partial"
@@ -131,7 +160,12 @@ extension Browser {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted,.sortedKeys]
             var rows = [Observation]()
-            let tasks: [[(String,Double?)]] = [clips.map { ($0.0,Optional($0.1)) }, channels.map { ($0,nil) }]
+            guard let scope = ProcessInfo.processInfo.environment["MOCHI_MEDIA_SCOPE"],
+                  ["both","youtube","twitch"].contains(scope) else { throw BrowserError.badState }
+            var tasks = [[(String,Double?)]]()
+            if scope != "twitch" { tasks.append(clips.map { ($0.0, Optional($0.1)) }) }
+            if scope != "youtube" { tasks.append(channels.map { ($0, nil) }) }
+            let count = tasks.reduce(0) { $0 + $1.count }
             for group in tasks {
                 for (key,duration) in group {
                     let row = await measurePublicVideo(key, expected:duration, tab:tab, js:js)
@@ -141,8 +175,8 @@ extension Browser {
                 }
             }
             let verified = rows.filter { $0.result == "complete" }.count
-            let outcome = verified == clips.count + channels.count ? "PASS" : "INCOMPLETE"
-            try "\(outcome) \(verified)/15 verified\n".write(to:done,atomically:true,encoding:.utf8)
+            let outcome = verified == count ? "PASS" : "INCOMPLETE"
+            try "\(outcome) \(verified)/\(count) verified\n".write(to:done,atomically:true,encoding:.utf8)
         } catch {
             try? "FAIL unable to prepare the public playback test\n".write(to:done,atomically:true,encoding:.utf8)
         }

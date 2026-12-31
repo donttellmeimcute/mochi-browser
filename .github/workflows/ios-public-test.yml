@@ -1,6 +1,15 @@
 name: Vídeo público en el simulador de iPhone
 on:
   workflow_dispatch:
+    inputs:
+      service:
+        description: Seleccionar la serie de pruebas
+        type: choice
+        default: both
+        options:
+          - both
+          - twitch
+          - youtube
 permissions:
   contents: read
 jobs:
@@ -11,12 +20,15 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       MOCHI_IOS_MAJOR: "26"
       MOCHI_TEST_LIMIT: "1830"
+      MOCHI_MEDIA_SCOPE: ${{ inputs.service }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Verificar los límites del observador de vídeo
-        run: node tests/ios-media/test-probe.cjs
+        run: |
+          node tests/ios-media/test-probe.cjs
+          python3 tests/ios-media/test_report.py
       - name: Preparar una copia temporal con el observador de pruebas
         run: |
           xcodebuild -version
@@ -28,7 +40,9 @@ jobs:
           cp tests/ios-media/PublicVideo.swift build/public-video/Sources/LocalTest.swift
           cp tests/ios-media/probe.js build/public-video/Generated/MochiData/qa-public.js
           echo "MOCHI_TEST_PROJECT=$PWD/build/public-video/Mochi.xcodeproj" >> "$GITHUB_ENV"
-      - name: Intentar cinco vídeos y diez directos con un único perfil temporal
+      - name: Comprobar la serie elegida con un único perfil temporal
+        env:
+          SIMCTL_CHILD_MOCHI_MEDIA_SCOPE: ${{ inputs.service }}
         run: bash platforms/apple/test.sh simulator
       - name: Resumir el avance y los límites de cada reproducción
         if: "!cancelled()"
