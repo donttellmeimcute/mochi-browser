@@ -17,7 +17,7 @@ BINARY = {"Mochi.exe", "cb.exe", "mochi_core.dll", "WebView2Loader.dll",
 COMMON = {"README.md", "LICENSE", "THIRD_PARTY.md"}
 TOP = COMMON | {".gitattributes", ".gitignore", "AGENTS.md", "main.blood", "package.blood"}
 SOURCE = {"src": {"blood"}, "desktop": {"cs", "manifest", "png", "js"},
-          "tests": {"cs", "py", "js", "cjs", "json", "mp4", "swift", "md", "html", "yml", "java"},
+          "tests": {"cs", "py", "js", "cjs", "json", "mp4", "swift", "md", "html", "yml", "java", "sh"},
           "tools": {"py", "ps1", "html", "sh", "wxs"}}
 SHARED = {"docs": {"md", "png", "json", "html"}, "licenses": {"md", "txt", ""}}
 ASSETS = {"assets": {"csv", "txt", "dat"}}
