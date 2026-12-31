@@ -16,20 +16,25 @@ jobs:
           export PATH="$(bash tools/install-blood.sh):$PATH"
           export JAVA_HOME="$JAVA_HOME_17_X64"
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          # Only in the timing experiment. Allow a clean release build and
+          # the original, signed APK to coexist on the same disposable device.
+          sed -i "s/applicationId 'io.github.donttellmeimcute.mochi'/applicationId 'io.github.donttellmeimcute.mochi.trial'/" platforms/android/app/build.gradle
+          sed -i 's/android:name="\.BrowserActivity"/android:name="io.github.donttellmeimcute.mochi.BrowserActivity"/' platforms/android/app/src/main/AndroidManifest.xml
           sdkmanager 'platforms;android-36' 'build-tools;35.0.0' > build-sdk.log
           bash platforms/android/build.sh
       - name: Firmar para pruebas
         run: bash platforms/android/sign-test.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Android
+          name: Android-ensayo
           path: dist/*.apk
+          retention-days: 2
           if-no-files-found: error
           compression-level: 0
   test:
     needs: android
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 33
     strategy:
       fail-fast: false
       matrix:
@@ -40,11 +45,19 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: Android
+          name: Android-ensayo
           path: dist
+      - name: Verificar el APK original de Mochi publicado en GitHub
+        run: |
+          mkdir -p build
+          curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' \
+            "https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0/Mochi-0.2.0-android-arm64.apk" \
+            -o build/stock.apk
+          echo 'bb708d4e046f1ebcaaf83c5cb24f596ab6a4323c645c90e7ca8eaf6bbc7c4c29  build/stock.apk' | sha256sum --check
       - name: Instalar y usar el mismo APK de distribución en cada emulador
         env:
           MOCHI_API: ${{ matrix.api }}
+          MOCHI_TIMING: "1"
         run: |
           sha256sum dist/*.apk
           bash platforms/android/test.sh

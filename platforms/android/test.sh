@@ -47,6 +47,9 @@ adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 adb reverse tcp:18756 tcp:18756
+if [[ "${MOCHI_TIMING:-}" = 1 && "${GITHUB_ACTIONS:-}" = true ]]; then
+    adb install build/stock.apk
+fi
 adb install dist/Mochi-0.2.0-android-arm64.apk
 # Limit launcher recovery to this disposable virtual device.
 MOCHI_DISPOSABLE_AVD=1 python3 tests/portable/android_ui.py

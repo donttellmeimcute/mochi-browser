@@ -11,6 +11,11 @@ from urllib.request import urlopen
 OUT = Path("build/captures")
 timings = []
 HOME = "io.github.donttellmeimcute.mochi/.BrowserActivity"
+compare = os.environ.get("MOCHI_TIMING") == "1"
+if compare:
+    assert os.environ.get("MOCHI_DISPOSABLE_AVD") == "1"
+    assert os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("ANDROID_SERIAL") == "emulator-5582"
+    HOME = "io.github.donttellmeimcute.mochi.trial/io.github.donttellmeimcute.mochi.BrowserActivity"
 
 
 def adb(*args):
@@ -124,6 +129,9 @@ def launch(kind):
 launch("install")
 find("reglas locales", part=True, tries=20)
 snap("inicio")
+if compare:
+    from android_times import timing
+    timing(adb,hierarchy,OUT)
 if os.environ.get("MOCHI_STREAM_DIR"):
     tap("Buscar en Mochi")
     adb("shell","input","text","http://127.0.0.1:18756/player")
