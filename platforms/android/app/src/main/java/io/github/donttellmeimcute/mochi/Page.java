@@ -36,6 +36,7 @@ final class Page extends WebViewClient {
     private final AtomicBoolean reported = new AtomicBoolean();
     private volatile boolean closed;
     private boolean failed;
+    private String requested;
     private ScriptHandler injection;
     private String fallback;
     private int generation;
@@ -85,6 +86,26 @@ final class Page extends WebViewClient {
             }
         });
         scripts(app.prefs());
+    }
+
+    void load(String url) {
+        // "go" and "link" already created the page and reset its counters in Blood.
+        // WebView may intercept a script BEFORE the main thread receives onPageStarted.
+        requested = url;
+        view.loadUrl(url);
+    }
+
+    void reload() {
+        String url = view.getUrl();
+        if (url == null || !engine.allowed(url)) return;
+        requested = url;
+        app.renderer("start", url, id);
+        view.reload();
+    }
+
+    void stop() {
+        requested = null;
+        view.stopLoading();
     }
 
     void scripts(JSONObject prefs) {
@@ -164,13 +185,15 @@ final class Page extends WebViewClient {
         if (closed) return;
         generation++;
         failed = false;
+        String previous = requested;
+        requested = null;
         if (!engine.allowed(url)) {
             failed = true;
             web.stopLoading();
             app.renderer("finish", "Dirección incompatible.", id);
             return;
         }
-        app.renderer("start", url, id);
+        app.renderer(url.equals(previous) ? "source" : "start", url, id);
         if (fallback != null) web.evaluateJavascript(fallback, null);
     }
 
@@ -193,6 +216,7 @@ final class Page extends WebViewClient {
 
     @Override public void onReceivedError(WebView web, WebResourceRequest request, WebResourceError error) {
         if (closed || !request.isForMainFrame()) return;
+        requested = null;
         failed = true;
         app.renderer("finish", "No se pudo cargar la página. Comprueba la red y el enlace HTTPS.", id);
     }

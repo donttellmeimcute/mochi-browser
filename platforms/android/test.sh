@@ -8,7 +8,7 @@ if [[ -n "${GITHUB_ACTIONS:-}" && ! -w /dev/kvm ]]; then
     sudo setfacl -m "u:$USER:rw" /dev/kvm
 fi
 export ANDROID_AVD_HOME="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/mochi-avd.XXXXXXXX")"
-export ANDROID_SERIAL=emulator-5586
+export ANDROID_SERIAL=emulator-5582
 if adb devices | grep -q "^$ANDROID_SERIAL[[:space:]]"; then
     echo "El puerto reservado para la prueba ya está ocupado." >&2
     exit 2
@@ -18,7 +18,7 @@ sdkmanager "$image" "emulator" > build/system-images.log
 echo no | avdmanager create avd -n Mochi -k "$image" --device pixel_6
 python3 tests/portable/fixture.py &
 server=$!
-emulator -avd Mochi -port 5586 -no-window -no-boot-anim -no-snapshot -no-audio \
+emulator -avd Mochi -port 5582 -no-window -no-boot-anim -no-snapshot -no-audio \
     -camera-back none -camera-front none -gpu swiftshader_indirect -accel on \
     > build/emulator.log 2>&1 &
 pid=$!

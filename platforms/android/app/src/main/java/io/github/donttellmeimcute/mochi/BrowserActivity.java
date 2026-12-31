@@ -142,7 +142,7 @@ public final class BrowserActivity extends Activity {
             pages.put(id,page);
             frame.addView(page.view,FILL,FILL);
         }
-        page.view.loadUrl(value);
+        page.load(value);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -414,20 +414,20 @@ public final class BrowserActivity extends Activity {
                 pages.remove(id);
                 if (page != null) page.release();
             } else {
-                if (page != null) page.view.stopLoading();
+                if (page != null) page.stop();
                 event("finish","OperationCanceled",id,true);
                 if (waiting && id == active()) send("home");
             }
         } else if ("refresh".equals(effect) || "protection".equals(effect)) {
             for (Page p : pages.values()) p.scripts(prefs());
-            if (page != null && !tab.optBoolean("home")) page.view.reload();
+            if (page != null && !tab.optBoolean("home")) page.reload();
         } else if ("copy".equals(effect)) {
             getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Enlace",value));
             notifyUser("Enlace copiado");
         } else if (page != null) switch (effect) {
             case "back": page.view.goBack(); break;
             case "forward": page.view.goForward(); break;
-            case "reload": page.view.reload(); break;
+            case "reload": page.reload(); break;
             case "read": page.read(); break;
             case "zoom": page.view.getSettings().setTextZoom(tab.optInt("zoom",100)); break;
             case "find":
