@@ -21,4 +21,7 @@ codesign --verify --deep "$root/sim/Mochi.app"
 echo "PASS: unpacked Xcode project for iPhone, macOS and simulator signatures"
 if [[ -n "${GITHUB_ENV:-}" ]]; then
     echo "MOCHI_TEST_PROJECT=$project/Mochi.xcodeproj" >> "$GITHUB_ENV"
+    mkdir -p build/captures/mac
+    xcrun swiftc -O tests/portable/mac_startup.swift -o "$root/measure"
+    "$root/measure" "$root/mac/Mochi.app/Contents/MacOS/Mochi" build/captures/mac/startup.json
 fi

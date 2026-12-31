@@ -2,6 +2,10 @@
 
 El proyecto de Xcode usa SwiftUI para la interfaz, el núcleo de Mochi en Blood y WebKit con un almacén web temporal. El target `MochiMac` es para macOS 15 o posterior. `MochiPhone` se compila para iPhone con iOS 17.4 o posterior y para el simulador ARM64.
 
+## Probar en Mac
+
+Para descargar la aplicación universal de prueba, el proyecto o la versión del simulador, abre [Mochi 0.2.0 en GitHub](https://github.com/donttellmeimcute/mochi-browser/releases/tag/v0.2.0). La aplicación universal del ZIP de macOS incluye código para Intel y Apple Silicon. Se firma localmente durante la compilación y carece de notarización de Apple. Si macOS impide abrirla, utiliza el proyecto de Xcode y tu propia firma. No es necesario reducir la seguridad del Mac.
+
 ## Proyecto precompilado
 
 Descomprime `Mochi-0.2.0-Xcode.zip` en una carpeta vacía y abre `Mochi.xcodeproj` en Xcode. La carpeta `Generated` debe permanecer junto al proyecto. Contiene los recursos, avisos de licencia y las bibliotecas nativas para Intel y Apple Silicon en Mac, y ARM64 en iOS y el simulador.
@@ -10,7 +14,13 @@ Descomprime `Mochi-0.2.0-Xcode.zip` en una carpeta vacía y abre `Mochi.xcodepro
 - Para el simulador selecciona `MochiPhone` y un iPhone simulado en un Mac con Apple Silicon.
 - Para un iPhone físico selecciona `MochiPhone` y tu teléfono en Xcode. En **Signing & Capabilities** selecciona tu equipo de desarrollo, activa la gestión automática y elige un identificador de paquete único. Ejecuta el proyecto con el botón de reproducción de Xcode. Apple puede requerir que autorices el Mac y que actives el modo de desarrollador en el iPhone. La aplicación se firma con tu cuenta en el Mac.
 
-La aplicación de Mac preparada en la compilación pública usa firma ad hoc. No cuenta con firma Developer ID ni notarización. Para obtener una aplicación firmada con tu identidad puedes compilarla directamente desde este proyecto.
+El ZIP del simulador incluye una aplicación ya compilada. Abre Simulator desde Xcode, inicia un iPhone con iOS 17.4 o posterior en un Mac con Apple Silicon y arrastra a su ventana la aplicación extraída. En un teléfono real usa el proyecto y tu firma de desarrollo.
+
+## Uso y privacidad
+
+En la parte superior tienes la barra de direcciones y el escudo de protección. Puedes seleccionar el buscador, abrir favoritos e historial y ajustar el zoom en Ajustes. El lector muestra texto nativo y el historial de navegación solo dura la sesión. El navegador guarda las preferencias y los favoritos en Application Support, en la carpeta propia de la aplicación en iPhone. El almacén web es temporal y WebKit conserva una caché local de las reglas.
+
+El contador de WebKit indica cuántas reglas se han preparado. El motor no informa de las solicitudes individuales bloqueadas. Los formatos y servicios web compatibles dependen de WebKit y de las condiciones de acceso de cada sitio.
 
 ## Compilación desde el repositorio
 

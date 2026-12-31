@@ -39,6 +39,7 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
     private var toastID = 0
     private var recentSites = [UInt64:String]()
     private var observers = [UInt64:NSKeyValueObservation]()
+    private var titleObservers = [UInt64:NSKeyValueObservation]()
     var current: Tab? { reply?.state.selected }
 
     override init() {
@@ -206,6 +207,12 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         web.underPageBackgroundColor = .white
         if let prefs = reply?.state.prefs { configureScripts(web,id:id,prefs:prefs) }
         pages[id] = web
+        titleObservers[id] = web.observe(\.title,options:[.new]) { [weak self] page,_ in
+            DispatchQueue.main.async {
+                guard let self, self.pages[id]===page, let title=page.title, !title.isEmpty else { return }
+                self.send("title",String(title.prefix(300)),id:id)
+            }
+        }
         observers[id] = web.observe(\.url,options:[.new]) { [weak self] page,_ in
             DispatchQueue.main.async {
                 guard let self, self.pages[id]===page, let uri=page.url?.absoluteString,
@@ -243,6 +250,7 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         case "close":
             pending.removeValue(forKey:id)
             observers.removeValue(forKey:id)?.invalidate()
+            titleObservers.removeValue(forKey:id)?.invalidate()
             recentSites.removeValue(forKey:id)
             web?.navigationDelegate = nil
             web?.uiDelegate = nil

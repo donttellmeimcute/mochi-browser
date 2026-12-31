@@ -31,7 +31,9 @@ extension Browser {
         try await Task.sleep(nanoseconds:700_000_000)
         #if os(macOS)
         NSApp.activate(ignoringOtherApps:true)
-        guard let view = NSApp.windows.first(where:{ $0.isVisible && $0.contentView != nil && $0.frame.width>690 })?.contentView,
+        let main = NSApp.windows.first(where:{ $0.isVisible && $0.contentView != nil && $0.frame.width>690 })
+        let modal = main?.attachedSheet ?? NSApp.windows.first(where:{ $0.isVisible && $0.sheetParent != nil })
+        guard let view = (modal ?? main)?.contentView,
               let rep = view.bitmapImageRepForCachingDisplay(in:view.bounds) else {
             throw Problem(description:"No se pudo leer la ventana de Mochi")
         }
