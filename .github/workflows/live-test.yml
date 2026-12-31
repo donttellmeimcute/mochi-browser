@@ -15,12 +15,17 @@ jobs:
         env:
           MOCHI_STREAM_DIR: build/live
         run: |
-          if ! command -v ffmpeg; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends ffmpeg
-          fi
           python3 tests/portable/test_live.py
-          python3 tests/portable/live_stream.py
+          # The generator is a pinned test-only dependency. Only our H.264 data
+          # is uploaded to the ephemeral artifact passed to the other jobs.
+          mkdir -p build
+          curl --fail --retry 3 --connect-timeout 20 --max-time 150 --proto '=https' \
+            https://files.pythonhosted.org/packages/a0/2d/43c8522a2038e9d0e7dbdf3a61195ecc31ca576fb1527a528c877e87d973/imageio_ffmpeg-0.6.0-py3-none-manylinux2014_x86_64.whl \
+            -o build/ffmpeg.whl
+          echo 'c7e46fcec401dd990405049d2e2f475e2b397779df2519b544b8aab515195282  build/ffmpeg.whl' | sha256sum --check
+          unzip -p build/ffmpeg.whl imageio_ffmpeg/binaries/ffmpeg-linux-x86_64-v7.0.2 > build/ffmpeg
+          chmod +x build/ffmpeg
+          python3 tests/portable/live_stream.py build/ffmpeg
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: directo
