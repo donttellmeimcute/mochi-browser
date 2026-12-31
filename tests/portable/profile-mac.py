@@ -23,6 +23,13 @@ ui = replace(ui, "        GeometryReader { geo in", """        if LaunchTrace.mo
         } else {
         GeometryReader { geo in""")
 ui = replace(ui, "        }.background(Wallpaper())", "        }.background(Wallpaper())\n        }")
+ui = replace(ui, "                    TabStrip(browser:browser,session:session)",
+              """                    if LaunchTrace.mode == "combined" && session.tabs.count == 1 && tab.home && tab.address.isEmpty {
+                        EmptyTabBar(browser:browser).frame(height:99)
+                    } else {
+                    TabStrip(browser:browser,session:session)""")
+ui = replace(ui, "                    }.padding(.horizontal,10).padding(.vertical,5)",
+             "                    }.padding(.horizontal,10).padding(.vertical,5)\n                    }")
 ui = replace(ui, "@main\nstruct MochiApp: App", "struct MochiApp: App")
 ui = replace(ui, "override func draw(_ dirtyRect: NSRect) {",
              'override func draw(_ dirtyRect: NSRect) {\n        defer { LaunchTrace.mark("draw") }')
@@ -100,6 +107,28 @@ source.write_text(ui + "\n" + sample)
 browser.write_text(model)
 qa_file = folder / "Sources/LocalTest.swift"
 qa = qa_file.read_text()
+qa = replace(qa, '            send("new")', '''            #if os(macOS)
+            func findBar(_ view: NSView) -> EmptyTabControls? {
+                if let bar = view as? EmptyTabControls { return bar }
+                for child in view.subviews {
+                    if let bar = findBar(child) { return bar }
+                }
+                return nil
+            }
+            guard let rootView = NSApp.windows.first(where: { $0.isVisible && $0.frame.width > 700 })?.contentView,
+                  let bar = findBar(rootView),
+                  let address = bar.subviews.compactMap({ $0 as? NSTextField }).first,
+                  let plus = bar.subviews.compactMap({ $0 as? NSButton }).first(where: { $0.title == "Nueva pestaña" }) else {
+                throw Problem(description:"Falta la barra o el botón de pestaña")
+            }
+            try check(address.frame.width > 350,"Barra demasiado corta")
+            NotificationCenter.default.post(name:.focusMochi, object:nil)
+            try check(address.currentEditor() != nil, "Atajo de la barra de direcciones")
+            plus.performClick(nil)
+            try check(current?.id == 2,"Nueva pestaña")
+            #else
+            send("new")
+            #endif''')
 qa = replace(qa, '            send("go",url)', '''            #if os(macOS)
             try await Task.sleep(nanoseconds:450_000_000)
             func findHome(_ view: NSView) -> HomeSurface? {
@@ -147,7 +176,7 @@ runner = replace(runner, "        program.waitUntilExit()", """        program.w
         print("Measure",mode,index,lines.joined(separator:" "))""")
 runner = replace(runner, "6.0 : 0.75", "3.0 : 1.25")
 runner += """
-let modes = ["baseline", "deferred", "native"]
+let modes = ["baseline", "native", "combined"]
 var times: [String:[Double]] = [:]
 for iteration in 0...9 {
     for i in 0..<3 {

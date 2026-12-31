@@ -34,8 +34,9 @@ private func roundedFont(_ size: CGFloat,_ weight: NSFont.Weight) -> NSFont {
 }
 
 private func symbol(_ name: String,_ size: CGFloat,_ color: NSColor) -> NSImage? {
+    let dual = name == "play.rectangle.fill" || name == "checkmark.shield.fill"
     let config = NSImage.SymbolConfiguration(pointSize:size,weight:.semibold)
-        .applying(.init(paletteColors:[color]))
+        .applying(.init(paletteColors:dual ? [.white,color] : [color]))
     return NSImage(systemSymbolName:name,accessibilityDescription:nil)?.withSymbolConfiguration(config)
 }
 
@@ -111,6 +112,8 @@ final class HomeSurface: NSView, NSTextFieldDelegate {
         addSubview(foreground)
         field.isBezeled = false
         field.drawsBackground = false
+        field.usesSingleLineMode = true
+        field.cell?.isScrollable = true
         field.focusRingType = .none
         field.font = NSFont.systemFont(ofSize:17)
         field.textColor = plum
@@ -212,5 +215,111 @@ final class HomeSurface: NSView, NSTextFieldDelegate {
         browser.send(target.hasPrefix("https:") ? "link" : "panel",target)
     }
     @objc private func privacy() { browser.send("panel","privacy") }
+}
+
+/// Only shown for a single empty tab. All page navigation and multi-tab
+/// controls continue to use the regular tab strip, menus and address model.
+struct EmptyTabBar: NSViewRepresentable {
+    let browser: Browser
+    func makeNSView(context: Context) -> EmptyTabControls { EmptyTabControls(browser) }
+    func updateNSView(_ view: EmptyTabControls, context: Context) { view.sync() }
+}
+
+final class EmptyTabControls: NSView, NSTextFieldDelegate {
+    private let browser: Browser
+    private let field = NSTextField()
+    private var editing = false
+    private let settings = NSButton()
+    private let heart = symbol("heart.fill",13,berry)
+    override var isFlipped: Bool { true }
+    override var isOpaque: Bool { true }
+    override var intrinsicContentSize: NSSize { NSSize(width:NSView.noIntrinsicMetric,height:99) }
+
+    init(_ browser: Browser) {
+        self.browser = browser
+        super.init(frame:.zero)
+        func button(_ item: NSButton,_ icon: String,_ label: String,_ action: Selector?,
+                    _ x: CGFloat,_ y: CGFloat,_ size: CGFloat,_ color: NSColor = plum) {
+            item.isBordered = false
+            item.title = label
+            item.imagePosition = .imageOnly
+            item.setButtonType(.momentaryPushIn)
+            item.image = symbol(icon,size,color)
+            item.frame = NSRect(x:x,y:y,width:36,height:36)
+            item.setAccessibilityLabel(label)
+            item.toolTip = label
+            item.target = self
+            item.action = action
+            item.isEnabled = action != nil
+            addSubview(item)
+        }
+        button(NSButton(),"xmark","Cerrar pestaña",#selector(closeTab),164,5,11)
+        button(NSButton(),"plus","Nueva pestaña",#selector(newTab),209,5,15)
+        button(NSButton(),"chevron.left","Atrás",nil,8,54,16)
+        button(NSButton(),"chevron.right","Adelante",nil,46,54,16)
+        button(NSButton(),"house","Inicio",#selector(home),84,54,17)
+        button(NSButton(),"checkmark.shield","Protección",#selector(privacy),122,54,17,berry)
+        button(settings,"slider.horizontal.3","Ajustes",#selector(preferences),0,54,17)
+        field.drawsBackground = false
+        field.isBezeled = false
+        field.usesSingleLineMode = true
+        field.cell?.isScrollable = true
+        field.cell?.sendsActionOnEndEditing = false
+        field.focusRingType = .none
+        field.font = NSFont.systemFont(ofSize:15)
+        field.textColor = plum
+        field.placeholderAttributedString = NSAttributedString(string:"Buscar o escribir URL",
+            attributes:[.foregroundColor:NSColor(srgbRed:0.49,green:0.33,blue:0.41,alpha:1)])
+        field.setAccessibilityIdentifier("address")
+        field.setAccessibilityLabel("Barra de direcciones")
+        field.delegate = self
+        field.target = self
+        field.action = #selector(submit)
+        addSubview(field)
+        NotificationCenter.default.addObserver(self,selector:#selector(focus),name:.focusMochi,object:nil)
+    }
+    required init?(coder: NSCoder) { nil }
+    override func layout() {
+        super.layout()
+        settings.frame.origin.x = bounds.width - 46
+        field.frame = NSRect(x:178,y:61,width:max(50,bounds.width-246),height:23)
+    }
+    override func draw(_ rect: NSRect) {
+        let milk = NSColor(srgbRed:1,green:0.973,blue:0.985,alpha:1)
+        milk.setFill()
+        bounds.fill()
+        NSColor(srgbRed:1,green:0.89,blue:0.93,alpha:1).setFill()
+        NSRect(x:0,y:0,width:bounds.width,height:46).fill()
+        pill(NSRect(x:10,y:6,width:192,height:34),17,milk)
+        icon(heart,32,23)
+        caption("Nueva pestaña",roundedFont(13,.medium),plum,102,15)
+        let slot = NSRect(x:161,y:53,width:bounds.width-214,height:38)
+        if editing { pill(slot.insetBy(dx:-1,dy:-1),20,berry) }
+        pill(slot,19,NSColor(srgbRed:1,green:0.92,blue:0.95,alpha:1))
+    }
+    func sync() {
+        if !editing && field.stringValue != browser.address { field.stringValue = browser.address }
+    }
+    func controlTextDidBeginEditing(_ notification: Notification) {
+        editing = true
+        browser.editing = true
+        needsDisplay = true
+    }
+    func controlTextDidChange(_ notification: Notification) { browser.address = field.stringValue }
+    func controlTextDidEndEditing(_ notification: Notification) {
+        editing = false
+        browser.editing = false
+        needsDisplay = true
+    }
+    @objc private func focus() { window?.makeFirstResponder(field); field.selectText(nil) }
+    @objc private func closeTab() { browser.send("close") }
+    @objc private func newTab() { browser.send("new") }
+    @objc private func home() { browser.send("home") }
+    @objc private func privacy() { browser.send("panel","privacy") }
+    @objc private func preferences() { browser.send("panel","settings") }
+    @objc private func submit() {
+        let text = field.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
+        if !text.isEmpty { browser.send("go",text) }
+    }
 }
 #endif
