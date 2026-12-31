@@ -1,9 +1,10 @@
-"""Pack the portable app and the matching, independently buildable sources."""
+"""Build the Windows installer, portable ZIP and corresponding source kit."""
 from hashlib import sha256
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import argparse
 import re
+from installer import build_msi
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "out/Mochi"
@@ -17,7 +18,7 @@ COMMON = {"README.md", "LICENSE", "THIRD_PARTY.md"}
 TOP = COMMON | {".gitattributes", ".gitignore", "AGENTS.md", "main.blood", "package.blood"}
 SOURCE = {"src": {"blood"}, "desktop": {"cs", "manifest", "png", "js"},
           "tests": {"cs", "py", "js", "cjs", "json", "mp4", "swift", "md", "html", "yml", "java"},
-          "tools": {"py", "ps1", "html", "sh"}}
+          "tools": {"py", "ps1", "html", "sh", "wxs"}}
 SHARED = {"docs": {"md", "png", "json", "html"}, "licenses": {"md", "txt", ""}}
 ASSETS = {"assets": {"csv", "txt", "dat"}}
 
@@ -60,6 +61,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", type=Path, default=APP)
     parser.add_argument("--dist", type=Path, default=DIST)
+    parser.add_argument("--tool-cache", type=Path, default=ROOT.parent / ".tools/cache")
     args = parser.parse_args()
     app, dist = args.app.resolve(strict=True), args.dist.resolve()
     dist.mkdir(exist_ok=True, parents=True)
@@ -89,7 +91,8 @@ def main():
     # materials and compiled files from the other operating systems. The complete
     # multi-platform tree is distributed by GitHub from the matching tag.
     source_names = TOP | shared | assets | contents(ROOT, SOURCE)
-    hashes = [pack("windows-x64", "Mochi", app, app_names, dist),
+    hashes = [build_msi(app, app_names, dist, VERSION, args.tool_cache.resolve()),
+              pack("windows-x64", "Mochi", app, app_names, dist),
               pack("fuentes", "chromium-blood", ROOT, source_names, dist)]
     (dist / "SHA256SUMS.txt").write_text("\n".join(hashes) + "\n", encoding="ascii", newline="\n")
     print(*hashes, sep="\n")

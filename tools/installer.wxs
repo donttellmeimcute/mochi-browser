@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="$(var.ProductCode)" Name="Mochi Browser" Manufacturer="Mochi Browser"
+           Version="$(var.Version)" Language="3082" Codepage="1252" UpgradeCode="$(var.UpgradeCode)">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser"
+             InstallPrivileges="limited" SummaryCodepage="1252"
+             Description="Mochi Browser $(var.Version) para Windows x64" />
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="Ya tienes una versión más reciente de Mochi Browser." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="Mochi.ico" SourceFile="$(var.Work)\mochi.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Mochi.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/donttellmeimcute/mochi-browser" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="REBOOT" Value="ReallySuppress" />
+
+    <!-- AppSearch runs in both full and quiet mode. Permit removal even if a
+         runtime has since been uninstalled. Never fetch or elevate a runtime. -->
+    <Property Id="NETRELEASE">
+      <RegistrySearch Id="NETRELEASE64" Type="raw" Win64="yes" Root="HKLM"
+                      Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" Name="Release" />
+    </Property>
+    <Property Id="MACHINEWEBVIEW">
+      <RegistrySearch Id="WebViewLM" Type="raw" Win64="no" Root="HKLM"
+                      Key="Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Name="pv" />
+    </Property>
+    <Property Id="USERWEBVIEW">
+      <RegistrySearch Id="WebViewCU" Type="raw" Win64="no" Root="HKCU"
+                      Key="Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Name="pv" />
+    </Property>
+    <Condition Message="Este instalador es solo para tu cuenta de Windows.">Installed OR NOT ALLUSERS</Condition>
+    <Condition Message="Mochi necesita Windows de 64 bits.">Installed OR VersionNT64</Condition>
+    <Condition Message="Instala Microsoft .NET Framework 4.8 o posterior y vuelve a abrir este instalador.">
+      Installed OR (NETRELEASE AND NETRELEASE &gt;= "#528040")
+    </Condition>
+    <Condition Message="Instala Microsoft Edge WebView2 Evergreen desde https://developer.microsoft.com/microsoft-edge/webview2/ y vuelve a abrir este instalador.">
+      Installed OR (MACHINEWEBVIEW AND MACHINEWEBVIEW &lt;&gt; "0.0.0.0") OR (USERWEBVIEW AND USERWEBVIEW &lt;&gt; "0.0.0.0")
+    </Condition>
+    <Property Id="MOCHI_DESKTOP" Secure="yes">
+      <RegistrySearch Id="ExistingDesktopShortcut" Root="HKCU" Win64="yes" Type="raw"
+                      Key="Software\Mochi Browser\Installer" Name="Desktop" />
+    </Property>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="AppDir" Name="Mochi Browser">
+          <?include $(var.Work)\files.wxi?>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Component Id="StartMenu" Guid="FAD14BE6-50F6-4DB9-95DE-FA8374E02674" Win64="yes">
+          <Shortcut Id="MochiStart" Name="Mochi Browser" Description="Navegar con Mochi"
+                    Target="[AppDir]Mochi.exe" Icon="Mochi.ico" WorkingDirectory="AppDir" />
+          <RegistryValue Root="HKCU" Key="Software\Mochi Browser\Installer" Name="Version"
+                         Type="string" Value="[ProductVersion]" KeyPath="yes" />
+        </Component>
+      </Directory>
+      <Directory Id="DesktopFolder">
+        <Component Id="DesktopLink" Guid="18D46B5D-AEF0-49E6-9DD0-6C25871CAB6E" Win64="yes">
+          <Condition>MOCHI_DESKTOP = "1"</Condition>
+          <Shortcut Id="MochiDesktop" Name="Mochi Browser" Description="Navegar con Mochi"
+                    Target="[AppDir]Mochi.exe" Icon="Mochi.ico" WorkingDirectory="AppDir" />
+          <RegistryValue Root="HKCU" Key="Software\Mochi Browser\Installer" Name="Desktop"
+                         Type="string" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </Directory>
+    <Feature Id="Browser" Title="Mochi Browser" Level="1" AllowAdvertise="no" Absent="disallow">
+      <ComponentRef Id="StartMenu" />
+      <ComponentRef Id="DesktopLink" />
+      <?include $(var.Work)\features.wxi?>
+    </Feature>
+
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.Work)\banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.Work)\welcome.bmp" />
+    <UIRef Id="WixUI_Common" />
+    <UI>
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12" Bold="yes" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="9" Bold="yes" />
+      <TextStyle Id="MochiTitle" FaceName="Segoe UI" Size="15" Bold="yes" Red="135" Green="41" Blue="85" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+      <Property Id="WixUI_Mode" Value="Minimal" />
+      <Dialog Id="MochiSetup" Width="370" Height="270" Title="Instalar Mochi Browser">
+        <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="yes" Text="!(loc.WelcomeDlgBitmap)" />
+        <Control Id="Title" Type="Text" X="135" Y="19" Width="225" Height="25" Transparent="yes" NoPrefix="yes"
+                 Text="{\MochiTitle}Mochi Browser" />
+        <Control Id="Version" Type="Text" X="136" Y="47" Width="209" Height="14" Transparent="yes"
+                 Text="Versión [ProductVersion]   ·   Windows x64" />
+        <Control Id="Body" Type="Text" X="136" Y="74" Width="212" Height="41" Transparent="yes"
+                 Text="Mochi se instalará solo para tu cuenta. Podrás abrirlo desde el menú Inicio." />
+        <Control Id="Path" Type="Text" X="136" Y="115" Width="212" Height="33" Transparent="yes" NoPrefix="yes"
+                 Text="[AppDir]" />
+        <Control Id="Note" Type="Text" X="136" Y="151" Width="212" Height="39" Transparent="yes"
+                 Text="Cierra Mochi antes de continuar. Tus favoritos y ajustes se guardan por separado." />
+        <Control Id="Desktop" Type="CheckBox" X="136" Y="197" Width="218" Height="22"
+                 Property="MOCHI_DESKTOP" CheckBoxValue="1" Text="Crear un acceso directo en el escritorio" />
+        <Control Id="Line" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Go" Type="PushButton" X="219" Y="243" Width="70" Height="18" Default="yes" Text="Instalar">
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="295" Y="243" Width="60" Height="18" Cancel="yes" Text="Cancelar">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+      </Dialog>
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999">1</Publish>
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg">1</Publish>
+      <InstallUISequence>
+        <Show Dialog="MochiSetup" Before="ProgressDlg">NOT Installed</Show>
+      </InstallUISequence>
+    </UI>
+  </Product>
+</Wix>

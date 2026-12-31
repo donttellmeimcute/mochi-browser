@@ -5,10 +5,12 @@ param(
     [switch]$Bootstrap,
     [switch]$Check,
     [switch]$BrowserTest,
+    [switch]$Package,
     [switch]$Dev,
     [string]$Chromium = (Join-Path $PSScriptRoot '..\..\chromium')
 )
 $ErrorActionPreference = 'Stop'
+if ($Package -and $Dev) { throw 'Para generar el instalador, omite -Dev.' }
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if ($Bootstrap) { & "$PSScriptRoot\bootstrap.ps1" -ToolRoot $ToolRoot }
 if (!(Test-Path (Join-Path $ToolRoot 'bin\blood.exe'))) {
@@ -58,6 +60,10 @@ try {
     if ($BrowserTest) {
         & "$PSScriptRoot\desktop.ps1" -ToolRoot $ToolRoot -Out build/qa -QA
         Invoke-MochiTest tests/run_desktop.py
+    }
+    if ($Package) {
+        Invoke-MochiTest tools/package.py --tool-cache "$ToolRoot\cache"
+        Write-Host "Instalador MSI y ZIP portátil listos en $root\dist"
     }
     Write-Host "Aplicación lista en $root\out\Mochi\Mochi.exe"
 } finally {

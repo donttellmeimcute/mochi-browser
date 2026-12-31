@@ -1,0 +1,41 @@
+name: Windows · Instalador MSI y versión portátil
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compilar Mochi y generar ambos paquetes
+        run: ./tools/build.ps1 -Bootstrap -Check -Package
+      - name: Probar instalación, actualización, reparación y desinstalación
+        env:
+          MOCHI_RUNNER_KIND: ${{ runner.environment }}
+        run: python tests/windows_installer.py --install
+      - name: Comprobar archivos de distribución
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(Get-ChildItem -LiteralPath dist -File | Where-Object { $_.Name -match '-windows-x64\.(zip|msi)$' })
+          if ($files.Count -ne 2) { throw 'Falta uno de los paquetes de Windows' }
+          $lines = foreach ($f in $files) {
+            (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $f.Name
+          }
+          $lines | Set-Content -Encoding ascii -LiteralPath dist/windows-sha256.txt
+          $lines
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Windows-x64
+          path: |
+            dist/*-windows-x64.msi
+            dist/*-windows-x64.zip
+            dist/windows-sha256.txt
+          if-no-files-found: error
+          retention-days: 7
