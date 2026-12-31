@@ -9,6 +9,9 @@
   main{margin:3vh auto;width:min(94vw,850px)}
   header{display:flex;align-items:center;justify-content:space-between;margin:12px 0;font-weight:650}
   #player{width:100%;aspect-ratio:16/9;background:#151018}
+  @supports not (aspect-ratio:16/9) {
+    #player{height:52.875vw;max-height:478px}
+  }
   #player video{display:block;width:100%;height:100%;object-fit:contain}
   #label{position:absolute;top:2px;left:4px;color:white;background:#18151e;padding:5px}
   output{display:block;margin:12px 0}
@@ -113,12 +116,19 @@ window.testBreak = async (install, capture = false) => {
     label.textContent = message;
     await wait(covered,"Spanish break covered and muted");
     assert(mask().shadowRoot.textContent.includes("0:17"),"timer retained");
-    const first = frames(), firstSound = audio.currentTime;
+    const first = frames(), firstSound = audio.currentTime, firstTime = video.currentTime;
     status.textContent = "El filtro silencia la pausa y mantiene el vídeo en marcha.";
-    await delay(400);
-    report.framesDuringBreak = frames()-first;
-    assert(report.framesDuringBreak>0 && !video.paused && !audio.paused &&
-      audio.currentTime!==firstSound, "media still progressing");
+    // A fixed wall-clock delay can sample a virtual audio sink before its
+    // next presentation tick. Wait for actual movement of both clocks and
+    // for new frames while the player stays covered and muted.
+    const started = performance.now();
+    await wait(()=>{
+      if (!covered() || video.paused || audio.paused) throw new Error("interrupted break");
+      report.framesDuringBreak = frames()-first;
+      report.elapsedDuringBreak = Math.round(performance.now()-started);
+      return report.elapsedDuringBreak>=400 && report.framesDuringBreak>0 &&
+        audio.currentTime!==firstSound && video.currentTime!==firstTime;
+    }, "media still progressing");
     assert(video.currentSrc===source && video.playbackRate===1 && video.volume===1,"media and rates unchanged");
     if (capture) {
       await new Promise(resolve=>{
