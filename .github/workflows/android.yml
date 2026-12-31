@@ -24,7 +24,7 @@ jobs:
         run: |
           export PATH="$(bash tools/install-blood.sh):$PATH"
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          export PATH="$JAVA_HOME/bin:$PATH"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager 'platforms;android-36' 'build-tools;35.0.0' > build-sdk.log
           bash platforms/android/build.sh
       - name: Firmar para pruebas
