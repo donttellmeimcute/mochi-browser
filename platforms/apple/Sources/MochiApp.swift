@@ -21,43 +21,7 @@ struct WebPage: UIViewRepresentable {
 }
 #endif
 
-#if os(macOS)
-// Draw the wallpaper with AppKit. SwiftUI Canvas can abort on Intel Macs
-// whose virtual GPU does not advertise a Metal target architecture.
-final class CheckView: NSView {
-    override var isFlipped: Bool { true }
-    override var isOpaque: Bool { true }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let width = bounds.width, height = bounds.height
-        let cream = NSColor(srgbRed:1,green:0.973,blue:0.985,alpha:1)
-        cream.setFill()
-        NSBezierPath(rect:dirtyRect).fill()
-        NSColor(srgbRed:1,green:0.68,blue:0.79,alpha:0.15).setFill()
-        for n in stride(from:CGFloat(0),to:width,by:40) {
-            NSBezierPath(rect:NSRect(x:n,y:0,width:20,height:height)).fill()
-        }
-        for n in stride(from:CGFloat(0),to:height,by:40) {
-            NSBezierPath(rect:NSRect(x:0,y:n,width:width,height:20)).fill()
-        }
-        cream.setFill()
-        let radius = min(height/3.5,width/4)
-        for corner in [CGFloat(0),width] {
-            for j in 0..<5 {
-                let x = corner + (corner==0 ? 1 : -1) * CGFloat(j) * radius * 0.77
-                let y = height + radius * (0.39+CGFloat(j)*0.13)
-                NSBezierPath(ovalIn:NSRect(x:x-radius,y:y-radius,width:radius*2,height:radius*2)).fill()
-            }
-        }
-    }
-}
-
-struct Wallpaper: NSViewRepresentable {
-    func makeNSView(context: Context) -> CheckView { CheckView(frame:.zero) }
-    func updateNSView(_ view: CheckView,context: Context) {}
-}
-#else
+#if os(iOS)
 // The background only changes size on layout. UIKit retains the bitmap
 // across text entry and filter updates, and redraws it after rotation.
 private final class PhoneChecks: UIView {
@@ -127,6 +91,9 @@ struct Home: View {
         ("Privacidad","checkmark.shield.fill","privacy",.teal)
     ]
     var body: some View {
+        #if os(macOS)
+        DesktopHome(browser:browser,links:links,status:status)
+        #else
         GeometryReader { geo in
             ScrollView {
                 VStack(spacing:22) {
@@ -182,7 +149,11 @@ struct Home: View {
                 .frame(minHeight:geo.size.height)
             }.background(Wallpaper())
         }
+        #endif
     }
+    #if os(macOS)
+    var desktopStatus: String { status }
+    #endif
     private var status: String {
         if browser.filterError { return "Revisar protección" }
         if !browser.ready { return "Preparando protección…" }
@@ -520,34 +491,12 @@ struct MainView: View {
     }
 }
 
+#if os(iOS)
 @main
 struct MochiApp: App {
     @StateObject private var browser=Browser()
     var body: some Scene {
-        #if os(macOS)
-        Window("Mochi",id:"main") {
-            MainView(browser:browser)
-        }.defaultSize(width:1140,height:760)
-        .commands {
-            CommandGroup(replacing:.newItem) {
-                Button("Nueva pestaña") { browser.send("new") }.keyboardShortcut("t")
-                Button("Reabrir pestaña") { browser.send("restore") }.keyboardShortcut("t",modifiers:[.command,.shift])
-                Button("Cerrar pestaña") { browser.send("close") }.keyboardShortcut("w",modifiers:[.command,.shift])
-            }
-            CommandMenu("Navegación") {
-                Button("Escribir dirección") {
-                    NotificationCenter.default.post(name:.focusMochi,object:nil)
-                }.keyboardShortcut("l")
-                Button("Recargar") { browser.send("reload") }.keyboardShortcut("r")
-                Button("Buscar en la página") { browser.send("find") }.keyboardShortcut("f")
-                Button("Guardar favorito") { browser.send("star") }.keyboardShortcut("d")
-                Button("Historial") { browser.send("panel","history") }.keyboardShortcut("y")
-                Button("Favoritos") { browser.send("panel","bookmarks") }.keyboardShortcut("b",modifiers:[.command,.shift])
-                Button("Protección") { browser.send("panel","privacy") }.keyboardShortcut("p",modifiers:[.command,.shift])
-            }
-        }
-        #else
         WindowGroup { MainView(browser:browser) }
-        #endif
     }
 }
+#endif

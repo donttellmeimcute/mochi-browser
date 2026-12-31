@@ -82,6 +82,17 @@ Después de los cambios de inicio para iPhone volvimos a probar el código compa
 
 En ambas arquitecturas pasaron las pruebas locales de WebKit con 102.353 reglas, la pausa para una página, el lector, las pestañas, los favoritos, el historial y el vídeo. Los equipos de GitHub Actions pueden variar entre ejecuciones.
 
+#### Primera pestaña en AppKit
+
+Para medir el coste de dibujar la primera pestaña en Intel preparamos versiones con marcas de tiempo. En cada Mac alternamos el orden de las variantes, hicimos una ronda de preparación y medimos otras doce. Estos son los resultados de las [dos comparaciones](plataformas/comparacion-mac-intel.json) entre la referencia en SwiftUI y la pestaña en AppKit. La ventana ya tenía campos de texto y botones. El tiempo hasta que las reglas estaban listas se midió desde el mismo punto de partida.
+
+| Ensayo en Intel | Ventana con SwiftUI | Ventana con AppKit | AppKit por debajo de 500 ms | Reglas listas con SwiftUI | Reglas listas con AppKit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Primera comparación](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53035924341) | 695,55 ms | 567,10 ms | 1 de 12 | 807,95 ms | 665,00 ms |
+| [Tras corregir el repintado de la barra](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53037086219) | 642,90 ms | 498,15 ms | 6 de 12 | 717,00 ms | 565,20 ms |
+
+Los tiempos son medianas. AppKit abrió la ventana antes en 22 de las 24 parejas. Los datos incluyen otras dos variantes experimentales. La variante compacta obtuvo una mediana de ventana similar en el segundo ensayo (497,60 ms), pero sus reglas tardaron más (590,40 ms). La compilación 3 de Mac usa la primera pestaña de AppKit sin las marcas de tiempo.
+
 ### Android
 
 | Emulador | Primera apertura tras instalar | Mediana de 3 reinicios con el proceso cerrado | Mediana de 3 retornos con el proceso abierto |

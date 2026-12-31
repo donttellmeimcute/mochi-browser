@@ -1,0 +1,364 @@
+{
+  "architecture": "x86_64",
+  "platform": "macOS",
+  "reference_project_run": 53026530508,
+  "preparation_round": 0,
+  "runs": [
+    {
+      "workflow_run": 53035924341,
+      "diagnostic_commit": "d52632aef610b9e25529a31d9427ad56e1ad20b7",
+      "order": [
+        [
+          "simple",
+          "baseline",
+          "appkit"
+        ],
+        [
+          "baseline",
+          "simple",
+          "appkit"
+        ],
+        [
+          "simple",
+          "appkit",
+          "baseline"
+        ],
+        [
+          "appkit",
+          "baseline",
+          "simple"
+        ],
+        [
+          "baseline",
+          "appkit",
+          "simple"
+        ],
+        [
+          "appkit",
+          "simple",
+          "baseline"
+        ],
+        [
+          "simple",
+          "baseline",
+          "appkit"
+        ],
+        [
+          "baseline",
+          "simple",
+          "appkit"
+        ],
+        [
+          "simple",
+          "appkit",
+          "baseline"
+        ],
+        [
+          "appkit",
+          "baseline",
+          "simple"
+        ],
+        [
+          "baseline",
+          "appkit",
+          "simple"
+        ],
+        [
+          "appkit",
+          "simple",
+          "baseline"
+        ],
+        [
+          "simple",
+          "baseline",
+          "appkit"
+        ]
+      ],
+      "variants": {
+        "baseline": {
+          "preparation_window_ms": 829.4,
+          "window_ms": [
+            758.9,
+            657.5,
+            676,
+            717.8,
+            670.9,
+            658.8,
+            622.8,
+            762.8,
+            646,
+            715.1,
+            760,
+            1063.3
+          ],
+          "rules_ready_ms": [
+            840.1,
+            735.8,
+            828.4,
+            787.5,
+            738.9,
+            704.3,
+            700.6,
+            846.3,
+            778.2,
+            840.9,
+            861,
+            1250.8
+          ],
+          "median_window_ms": 695.55,
+          "median_ready_ms": 807.95,
+          "windows_below_500ms": 0,
+          "faster_windows_than_baseline": 0
+        },
+        "simple": {
+          "preparation_window_ms": 1084.4,
+          "window_ms": [
+            612,
+            616.7,
+            618.7,
+            609.2,
+            612.5,
+            598.5,
+            596.3,
+            611.5,
+            616.7,
+            1179.8,
+            678.1,
+            678.6
+          ],
+          "rules_ready_ms": [
+            612.5,
+            627,
+            622.8,
+            611.8,
+            626.6,
+            630.5,
+            624.6,
+            630.4,
+            637.4,
+            1185.2,
+            688.1,
+            695.8
+          ],
+          "median_window_ms": 614.6,
+          "median_ready_ms": 628.7,
+          "windows_below_500ms": 0,
+          "faster_windows_than_baseline": 11
+        },
+        "appkit": {
+          "preparation_window_ms": 813.8,
+          "window_ms": [
+            520.1,
+            516.9,
+            643.9,
+            546.6,
+            584.6,
+            395,
+            606.6,
+            549.6,
+            545,
+            617.5,
+            645,
+            618.6
+          ],
+          "rules_ready_ms": [
+            640.7,
+            622.4,
+            732.5,
+            635.7,
+            759.3,
+            496.2,
+            689.3,
+            621.7,
+            631.3,
+            835.9,
+            745.8,
+            767.8
+          ],
+          "median_window_ms": 567.1,
+          "median_ready_ms": 665,
+          "windows_below_500ms": 1,
+          "faster_windows_than_baseline": 12
+        }
+      }
+    },
+    {
+      "workflow_run": 53037086219,
+      "diagnostic_commit": "3e4152a90fce7fea4d54a10404e0d1456bc1a021",
+      "order": [
+        [
+          "appkit",
+          "baseline",
+          "compact"
+        ],
+        [
+          "baseline",
+          "appkit",
+          "compact"
+        ],
+        [
+          "appkit",
+          "compact",
+          "baseline"
+        ],
+        [
+          "compact",
+          "baseline",
+          "appkit"
+        ],
+        [
+          "baseline",
+          "compact",
+          "appkit"
+        ],
+        [
+          "compact",
+          "appkit",
+          "baseline"
+        ],
+        [
+          "appkit",
+          "baseline",
+          "compact"
+        ],
+        [
+          "baseline",
+          "appkit",
+          "compact"
+        ],
+        [
+          "appkit",
+          "compact",
+          "baseline"
+        ],
+        [
+          "compact",
+          "baseline",
+          "appkit"
+        ],
+        [
+          "baseline",
+          "compact",
+          "appkit"
+        ],
+        [
+          "compact",
+          "appkit",
+          "baseline"
+        ],
+        [
+          "appkit",
+          "baseline",
+          "compact"
+        ]
+      ],
+      "variants": {
+        "baseline": {
+          "preparation_window_ms": 557.4,
+          "window_ms": [
+            787.7,
+            554.6,
+            589.8,
+            553.5,
+            654,
+            654.7,
+            726.7,
+            622.7,
+            631.8,
+            589.4,
+            829.6,
+            663.8
+          ],
+          "rules_ready_ms": [
+            876.8,
+            640.7,
+            638.3,
+            608.6,
+            748.9,
+            747.5,
+            861,
+            686.5,
+            667.3,
+            644.3,
+            894.6,
+            773.3
+          ],
+          "median_window_ms": 642.9,
+          "median_ready_ms": 717,
+          "windows_below_500ms": 0,
+          "faster_windows_than_baseline": 0
+        },
+        "appkit": {
+          "preparation_window_ms": 757.1,
+          "window_ms": [
+            509.9,
+            814.8,
+            478.1,
+            626.3,
+            549,
+            506.4,
+            502.1,
+            493.7,
+            467.9,
+            448.8,
+            458.6,
+            494.2
+          ],
+          "rules_ready_ms": [
+            574.9,
+            894.4,
+            550.6,
+            744.8,
+            670.5,
+            622.5,
+            554.7,
+            539.6,
+            539.6,
+            520.4,
+            555.5,
+            607.4
+          ],
+          "median_window_ms": 498.15,
+          "median_ready_ms": 565.2,
+          "windows_below_500ms": 6,
+          "faster_windows_than_baseline": 10
+        },
+        "compact": {
+          "preparation_window_ms": 475.1,
+          "window_ms": [
+            445,
+            477.6,
+            556.7,
+            449,
+            543.8,
+            1262.3,
+            517.6,
+            463.4,
+            452.1,
+            541.8,
+            475.8,
+            617.2
+          ],
+          "rules_ready_ms": [
+            541.4,
+            596.5,
+            644.7,
+            528.7,
+            630.7,
+            1520.2,
+            584.3,
+            536.9,
+            554.2,
+            617.9,
+            576.4,
+            696
+          ],
+          "median_window_ms": 497.6,
+          "median_ready_ms": 590.4,
+          "windows_below_500ms": 6,
+          "faster_windows_than_baseline": 11
+        }
+      }
+    }
+  ]
+}

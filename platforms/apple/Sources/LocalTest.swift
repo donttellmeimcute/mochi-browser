@@ -52,6 +52,87 @@ extension Browser {
         try bytes.write(to:out.appendingPathComponent(name+".png"),options:.atomic)
     }
 
+    #if os(macOS)
+    private func findView<T: NSView>(_ type: T.Type, in root: NSView) -> T? {
+        if let match = root as? T { return match }
+        for child in root.subviews {
+            if let match = findView(type,in:child) { return match }
+        }
+        return nil
+    }
+
+    private func testFirstWindow() async throws -> NSWindow {
+        guard let win = NSApp.windows.first(where: { $0.isVisible && $0.frame.width > 700 }),
+              let root = win.contentView, let bar = findView(EmptyTabControls.self,in:root),
+              let search = findView(HomeSurface.self,in:root),
+              let input = findView(NSTextField.self,in:bar),
+              let menu = NSApp.mainMenu?.items.compactMap({ $0.submenu }).first(where: { $0.title == "Navegación" })
+        else { throw Problem(description:"Falta la página de inicio del Mac") }
+        let buttons = bar.subviews.compactMap { $0 as? NSButton }
+        guard let plus = buttons.first(where: { $0.title == "Nueva pestaña" }),
+              let clear = buttons.first(where: { $0.title == "Borrar dirección" }),
+              let shortcut = menu.items.firstIndex(where: { $0.keyEquivalent == "l" }) else {
+            throw Problem(description:"Falta un control de la barra de direcciones")
+        }
+        try check(input.frame.width >= 350 && search.bounds.width >= 700,"Inicio recortado")
+        menu.performActionForItem(at:shortcut)
+        guard let editor = input.currentEditor() as? NSTextView else {
+            throw Problem(description:"Acceso a la barra de direcciones")
+        }
+        editor.insertText("hola",replacementRange:NSRange(location:0,length:0))
+        try check(!clear.isHidden && address == "hola","Escritura en la barra")
+        clear.performClick(nil)
+        try check(clear.isHidden && address.isEmpty && input.stringValue.isEmpty,"Borrar dirección")
+
+        #if arch(arm64)
+        guard let shield = buttons.first(where: { $0.title == "Protección" }) else {
+            throw Problem(description:"Falta el acceso a protección")
+        }
+        shield.performClick(nil)
+        try await waitFor("Panel de privacidad al iniciar") {
+            self.reply?.sheet.name == "privacy" && win.attachedSheet?.isVisible == true
+        }
+        dismissPanel()
+        try await waitFor("Cerrar panel de privacidad") { win.attachedSheet == nil }
+        send("new")
+        #else
+        plus.performClick(nil)
+        #endif
+        try check(current?.id == 2,"Nueva pestaña desde el inicio")
+        return win
+    }
+
+    private func testHomeSearch(_ win: NSWindow,_ url: String) async throws {
+        try await waitFor("Inicio tras abrir otra pestaña") {
+            guard let root = win.contentView else { return false }
+            return self.findView(EmptyTabControls.self,in:root) == nil &&
+                (self.findView(HomeSurface.self,in:root)?.bounds.width ?? 0) > 690
+        }
+        guard let root = win.contentView, let home = findView(HomeSurface.self,in:root),
+              let input = findView(NSTextField.self,in:home) else {
+            throw Problem(description:"Falta la búsqueda de inicio")
+        }
+        let buttons = home.subviews.compactMap { $0 as? NSButton }
+        try check(buttons.count == 8 && input.frame.width > 400,"Accesos de inicio y campo de búsqueda")
+        guard let privacy = buttons.first(where:{ $0.title == "Privacidad" }) else {
+            throw Problem(description:"Falta el acceso de privacidad")
+        }
+        privacy.performClick(nil)
+        try await waitFor("Acceso de privacidad desde el inicio") {
+            self.reply?.sheet.name == "privacy" && win.attachedSheet?.isVisible == true
+        }
+        dismissPanel()
+        try await waitFor("Cerrar privacidad") { win.attachedSheet == nil }
+        // Exercise the same pending queue as a URL submitted before first
+        // preparation finishes. The WebKit lookup completes asynchronously.
+        retryFilters()
+        try check(!ready && activePage == nil,"Preparación pendiente en una pestaña nueva")
+        input.stringValue = url
+        try check(input.sendAction(input.action,to:input.target),"Acción de búsqueda")
+        try check(!ready && activePage == nil,"La página debe esperar a la protección")
+    }
+    #endif
+
     func runLocalTest() async {
         let files = FileManager.default
         #if os(macOS)
@@ -66,9 +147,14 @@ extension Browser {
             try await waitFor("Protección") { ready && installed == total && installed > 100_000 }
             try check(current?.home == true,"Inicio")
             try await capture("inicio",in:folder)
-            send("new")
             let url = "http://127.0.0.1:18756/home"
+            #if os(macOS)
+            let window = try await testFirstWindow()
+            try await testHomeSearch(window,url)
+            #else
+            send("new")
             send("go",url)
+            #endif
             try await waitFor("Bloqueo de anuncio y píxel") {
                 self.current?.loading == false && self.activePage?.title == "Filtro activo"
             }

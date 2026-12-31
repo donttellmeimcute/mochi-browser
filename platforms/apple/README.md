@@ -1,6 +1,8 @@
 # Mochi para Mac y iPhone
 
-El proyecto de Xcode usa SwiftUI para la interfaz, el núcleo de Mochi en Blood y WebKit con un almacén web temporal. El target `MochiMac` es para macOS 15 o posterior. `MochiPhone` se compila para iPhone con iOS 17.4 o posterior y para el simulador ARM64.
+El proyecto de Xcode usa el núcleo de Mochi en Blood y WebKit con un almacén web temporal. El target `MochiMac` es para macOS 15 o posterior. `MochiPhone` se compila para iPhone con iOS 17.4 o posterior y para el simulador ARM64.
+
+En Mac, AppKit muestra la primera pestaña vacía. Puedes escribir en la barra con ⌘L o usar el buscador y los accesos de inicio. Al abrir una página, otra pestaña o un panel, SwiftUI recibe la misma sesión y la conserva hasta el cierre. En iPhone toda la interfaz usa SwiftUI. En ambos sistemas, si escribes una dirección mientras se preparan los filtros, la página espera a que estén listos.
 
 ## Probar en Mac
 

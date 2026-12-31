@@ -31,6 +31,7 @@ targets:
         buildPhase: resources
     settings:
       base:
+        CURRENT_PROJECT_VERSION: 3
         PRODUCT_BUNDLE_IDENTIFIER: io.github.donttellmeimcute.Mochi
         INFOPLIST_KEY_CFBundleIconFile: Mochi
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
