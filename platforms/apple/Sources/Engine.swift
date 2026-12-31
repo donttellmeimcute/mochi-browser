@@ -37,7 +37,7 @@ struct Panel: Decodable {
 }
 struct Response: Decodable { let state: Session; let action: Command; let sheet: Panel }
 struct Block: Decodable { let role, text: String }
-struct Group: Decodable {
+struct FilterGroup: Decodable {
     let name, kind, checksum: String
     let extra: Bool
     let count: Int
@@ -71,7 +71,7 @@ final class Engine {
     private let settingsURL: URL
     private let privacy, placements, cosmetic: String
     private let sites: Sites
-    let groups: [Group]
+    let groups: [FilterGroup]
 
     static func resource(_ name: String) throws -> Data {
         guard let base = Bundle.main.resourceURL else { throw BrowserError.missingData }
@@ -88,7 +88,7 @@ final class Engine {
         placements = String(decoding: try Self.resource("placements.js"), as: UTF8.self)
         cosmetic = String(decoding: try Self.resource("video.js"), as: UTF8.self)
         sites = try decoder.decode(Sites.self, from: Self.resource("hosts.json"))
-        groups = try decoder.decode([Group].self, from: Self.resource("filters.json"))
+        groups = try decoder.decode([FilterGroup].self, from: Self.resource("filters.json"))
         let suffixes = try Self.resource("suffixes.dat")
         let entities = try Self.resource("html_entity_names.csv")
         handle = suffixes.withBytes { mochi_open($0,$1) }

@@ -135,7 +135,7 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         loadNext(groups,index:0,rules:[],strict:prefs.aggressive,ticket:generation)
     }
 
-    private func loadNext(_ groups: [Group],index: Int,rules: [WKContentRuleList],strict: Bool,ticket: Int) {
+    private func loadNext(_ groups: [FilterGroup],index: Int,rules: [WKContentRuleList],strict: Bool,ticket: Int) {
         guard generation == ticket else { return }
         if index == groups.count {
             selectedRules = rules
