@@ -182,9 +182,13 @@ tap("Pestañas")
 find("Filtro activo",part=True)
 snap("pestanas")
 tap("Cerrar panel")
-tap("Contar solicitudes",part=True)
-for attempt in range(3):
-    if attempt:
+for attempt, action in enumerate(("link", "reload", "link", "reload", "link")):
+    if action == "link":
+        if attempt:
+            tap("Atrás")
+            find("Filtro activo", part=True)
+        tap("Contar solicitudes",part=True)
+    else:
         tap("Recargar")
     find("Primer intento bloqueado",part=True)
     tap("Protección")
@@ -198,6 +202,7 @@ for attempt in range(3):
     find("1 rastreador",part=True)
     tap("Cerrar panel")
     counts(True)
+    print("PASS counter", attempt + 1, action, "1 ad then 2, tracker once", flush=True)
 print("PASS exactly one initial call and one retry per page, tracker once, no attempts reached the server")
 tap("Pestañas")
 tap("Nueva pestaña")
