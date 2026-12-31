@@ -23,19 +23,21 @@ ui = replace(ui, "        GeometryReader { geo in", """        if LaunchTrace.mo
         } else {
         GeometryReader { geo in""")
 ui = replace(ui, "        }.background(Wallpaper())", "        }.background(Wallpaper())\n        }")
-ui = replace(ui, "                    TabStrip(browser:browser,session:session)",
-              """                    if LaunchTrace.mode == "combined" && session.tabs.count == 1 && tab.home && tab.address.isEmpty {
-                        EmptyTabBar(browser:browser).frame(height:99)
-                    } else {
-                    TabStrip(browser:browser,session:session)""")
-ui = replace(ui, "                    }.padding(.horizontal,10).padding(.vertical,5)",
-             "                    }.padding(.horizontal,10).padding(.vertical,5)\n                    }")
+sample += "\n" + (root / "tests/portable/FastWindow.swift").read_text()
+ui = replace(ui, "    private var status: String", "    fileprivate var status: String")
+ui = replace(ui, "            MainView(browser:browser)", """            if LaunchTrace.mode == "simple" && browser.canShowFirstTab {
+                WrappedStart(browser:browser)
+                    .onAppear { browser.prepareIfNeeded() }
+                    .frame(minWidth:730,minHeight:540)
+            } else {
+                MainView(browser:browser)
+            }""")
 ui = replace(ui, "@main\nstruct MochiApp: App", "struct MochiApp: App")
 ui = replace(ui, "override func draw(_ dirtyRect: NSRect) {",
              'override func draw(_ dirtyRect: NSRect) {\n        defer { LaunchTrace.mark("draw") }')
 ui += """
 // Only this diagnostic target uses this entry point. The regular GUI and
-// an NSHostingController variant display the same browser and six shortcuts.
+// both native layouts use an identical browser and six shortcuts.
 @MainActor
 enum LaunchTrace {
     static let settings = ProcessInfo.processInfo.environment
@@ -50,29 +52,13 @@ enum LaunchTrace {
     }
 }
 
-@MainActor
-final class HostedLaunch: NSObject, NSApplicationDelegate {
-    var window: NSWindow?
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        let browser = Browser()
-        let surface = NSHostingController(rootView:MainView(browser:browser))
-        let w = NSWindow(contentViewController:surface)
-        w.setContentSize(NSSize(width:1140,height:760))
-        w.title = "Mochi"
-        w.center()
-        window = w
-        w.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps:true)
-    }
-}
-
 @main
 struct ProfileEntry {
     @MainActor static func main() {
         LaunchTrace.mark("main")
-        if LaunchTrace.mode == "hosted" {
+        if LaunchTrace.mode == "appkit" {
             let app = NSApplication.shared
-            let delegate = HostedLaunch()
+            let delegate = QuickWindow()
             app.setActivationPolicy(.regular)
             app.delegate = delegate
             withExtendedLifetime(delegate) { app.run() }
@@ -86,19 +72,6 @@ model = replace(model, "super.init()", 'super.init()\n        LaunchTrace.mark("
 model = replace(model, 'reply = first', 'reply = first\n            LaunchTrace.mark("engine")')
 model = replace(model, 'func prepareIfNeeded() {', '''func prepareIfNeeded() {
         LaunchTrace.mark("appear")''')
-model = replace(model, "private func scheduleRules() {", """private func afterWindow(_ attempt: Int = 0) {
-        if NSApp.windows.contains(where: { $0.isVisible && $0.frame.width >= 700 }) || attempt >= 60 {
-            scheduleRules()
-            return
-        }
-        DispatchQueue.main.asyncAfter(deadline:.now()+0.016) { [weak self] in
-            self?.afterWindow(attempt+1)
-        }
-    }
-
-    private func scheduleRules() {""")
-model = replace(model, "#else\n        scheduleRules()\n        #endif",
-                '#else\n        if LaunchTrace.mode != "deferred" { scheduleRules() } else { afterWindow() }\n        #endif')
 model = replace(model, 'self.compileRules(prefs)', 'LaunchTrace.mark("rules")\n            self.compileRules(prefs)')
 model = replace(model, 'func accept(_ filter: WKContentRuleList?) {',
                 'LaunchTrace.mark("store")\n        func accept(_ filter: WKContentRuleList?) {')
@@ -176,17 +149,21 @@ runner = replace(runner, "        program.waitUntilExit()", """        program.w
         print("Measure",mode,index,lines.joined(separator:" "))""")
 runner = replace(runner, "6.0 : 0.75", "3.0 : 1.25")
 runner += """
-let modes = ["baseline", "native", "combined"]
+let modes = ["baseline", "simple", "appkit"]
+let orders = [[0,1,2], [1,2,0], [2,0,1], [0,2,1], [2,1,0], [1,0,2]]
 var times: [String:[Double]] = [:]
-for iteration in 0...9 {
+for iteration in 0...12 {
     for i in 0..<3 {
-        let mode = modes[(i + iteration) % 3]
+        let mode = modes[orders[(iteration+5) % 6][i]]
         let elapsed = try run(iteration,mode)
         print("Window",mode,iteration,elapsed)
         if iteration > 0 { times[mode,default:[]].append(elapsed) }
     }
 }
-for mode in modes { print("Median",mode,times[mode]!.sorted()[4]) }
+for mode in modes {
+    let sequence = times[mode]!.sorted()
+    print("Median",mode,(sequence[5]+sequence[6])/2)
+}
 try JSONSerialization.data(withJSONObject:times,options:[.sortedKeys]).write(to:report)
 """
 (folder / 'measure.swift').write_text(runner)
