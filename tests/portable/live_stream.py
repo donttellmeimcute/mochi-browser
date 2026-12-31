@@ -34,6 +34,10 @@ class Feed:
     def __init__(self, folder):
         self.folder = Path(folder)
         self.started = None
+        self.library = None
+        if (self.folder/"hls.min.js").is_file():
+            from hls_player import load_player
+            self.library = load_player(self.folder)
         self.lock = threading.Lock()
         self.playlists = set()
         self.segments = set()
@@ -54,8 +58,13 @@ class Feed:
         path = url.path
         if path == "/player":
             html = (ROOT/"live.html").read_text(encoding="utf-8")
+            if self.library:
+                html = html.replace("<!-- HLS_PLAYER -->",'<script src="/hls.min.js"></script>')
             payload = html.replace("PORT_NUMBER",str(handler.server.server_port)).encode()
             kind = "text/html; charset=utf-8"
+        elif path == "/hls.min.js" and self.library:
+            payload = self.library
+            kind = "application/javascript"
         elif path == "/video/live.m3u8":
             with self.lock:
                 payload = self.playlist(time.monotonic())
@@ -85,6 +94,7 @@ class Feed:
             ok = (len(snapshot["playlist_starts"])>=2 and len(snapshot["segments"])>=3
                   and snapshot["leaks"]==0 and snapshot["control"]>0
                   and measured["played_ms"]>=4500 and min(measured["red"],measured["green"])>=8)
+            snapshot["player"] = "hls.js" if self.library else "native"
             print("HLS",json.dumps(snapshot),flush=True)
             payload = json.dumps({"ok":ok}).encode()
             kind = "application/json"

@@ -26,25 +26,25 @@ def counts(expect_paused):
     print("Server totals", totals, flush=True)
 
 
-waited_for_launcher = False
+launcher_waits = 0
 
 
 def hierarchy():
-    global waited_for_launcher
+    global launcher_waits
     try:
         adb("shell", "uiautomator", "dump", "/sdcard/mochi-qa.xml")
         tree = ET.fromstring(adb("exec-out", "cat", "/sdcard/mochi-qa.xml"))
         nodes = [node.attrib for node in tree.iter("node") if node.get("package")=="android"]
         # On a freshly booted VM, the launcher can still be starting. Only handle
         # the system's Pixel Launcher prompt, never an error from our application.
-        if not waited_for_launcher and any("Pixel Launcher isn" in n.get("text","") for n in nodes):
+        if launcher_waits < 3 and any("Pixel Launcher isn" in n.get("text","") for n in nodes):
             for n in nodes:
                 if n.get("text")=="Wait":
                     x,y,w,h = [int(i) for i in re.findall(r"\d+",n["bounds"])]
-                    waited_for_launcher = True
+                    launcher_waits += 1
                     print("Waiting for Pixel Launcher to finish starting",flush=True)
                     adb("shell","input","tap",str((x+w)//2),str((y+h)//2))
-                    time.sleep(1)
+                    time.sleep(3)
                     return ET.Element("waiting")
         return tree
     except (ET.ParseError, subprocess.CalledProcessError):

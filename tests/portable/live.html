@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Prueba multimedia</title>
 <script src="/ok.js"></script>
+<!-- HLS_PLAYER -->
 <script src="http://localhost:PORT_NUMBER/ads/creative.js?attempt=live"></script>
 <style>
 body{background:#fff6f9;color:#572f40;font:17px system-ui;margin:18px auto;text-align:center;max-width:600px}
@@ -25,10 +26,27 @@ const context = canvas.getContext("2d");
 let previous, played = 0, finished = false, checking = false;
 function show(s) { result.textContent = document.title = s; }
 function fail(s) { if (!finished) show(s); }
-function play() {
-  if (!video.src) video.src = "/video/live.m3u8";
+let player;
+function start() {
   video.muted = true;
   video.play().catch(error => fail("Reproductor " + error.name));
+}
+function play() {
+  if (document.querySelector('script[src="/hls.min.js"]')) {
+    if (!window.Hls || !Hls.isSupported()) { fail("MSE no disponible"); return; }
+    if (player) { start(); return; }
+    player = new Hls({liveSyncDurationCount:3});
+    document.querySelector("small").textContent = "HLS.js · segmentos de 2 segundos";
+    player.on(Hls.Events.ERROR, (_,error) => {
+      if (error.fatal) fail("HLS " + error.details);
+    });
+    player.on(Hls.Events.MANIFEST_PARSED, start);
+    player.loadSource("/video/live.m3u8");
+    player.attachMedia(video);
+  } else {
+    if (!video.src) video.src = "/video/live.m3u8";
+    start();
+  }
 }
 document.getElementById("go").onclick = play;
 video.addEventListener("error", () => fail("Error de vídeo " + video.error.code));

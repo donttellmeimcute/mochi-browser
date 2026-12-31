@@ -32,6 +32,7 @@ jobs:
           path: build/live/*.ts
           if-no-files-found: error
   playback:
+    name: Streaming · ${{ matrix.target }}
     needs: pattern
     strategy:
       fail-fast: false
@@ -45,7 +46,15 @@ jobs:
             runner: macos-15
             file: Mochi-0.2.0-Xcode.zip
             digest: 2c7498854739412317a3536750b131af2f4beebe474f86a546b56101f4e80b83
-          - target: android
+          - target: android-30
+            runner: ubuntu-24.04
+            file: Mochi-0.2.0-android-arm64.apk
+            digest: bb708d4e046f1ebcaaf83c5cb24f596ab6a4323c645c90e7ca8eaf6bbc7c4c29
+          - target: android-34
+            runner: ubuntu-24.04
+            file: Mochi-0.2.0-android-arm64.apk
+            digest: bb708d4e046f1ebcaaf83c5cb24f596ab6a4323c645c90e7ca8eaf6bbc7c4c29
+          - target: android-35
             runner: ubuntu-24.04
             file: Mochi-0.2.0-android-arm64.apk
             digest: bb708d4e046f1ebcaaf83c5cb24f596ab6a4323c645c90e7ca8eaf6bbc7c4c29
@@ -91,10 +100,13 @@ jobs:
               export MOCHI_TEST_PROJECT="$PWD/build/apple/Mochi.xcodeproj"
               bash platforms/apple/test.sh "$TARGET"
               ;;
-            android)
+            android-*)
+              python3 tests/portable/hls_player.py
+              export MOCHI_API="${TARGET#android-}"
               bash platforms/android/test.sh
               ;;
             amd64|arm64)
+              python3 tests/portable/hls_player.py
               sudo apt-get update -qq
               sudo apt-get install -y --no-install-recommends gir1.2-webkit2-4.1 gir1.2-gtk-3.0 python3-gi python3-gi-cairo xvfb xauth dbus-x11 fonts-dejavu-core gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
               tar xzf dist/*.tar.gz -C build
