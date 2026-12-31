@@ -25,6 +25,15 @@ class Validate(unittest.TestCase):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 validate([self.live | changes], "twitch")
 
+    def test_cold_start_and_batched_frames(self):
+        row = self.live | {"playerAt": 44, "firstProgressAt": 48, "liveFrameUpdates": 2,
+                           "presented": 0, "decoded": 1217, "frameIncreases": 862}
+        self.assertEqual(validate([row], "twitch"), {"twitch": 1})
+        for changes in ({"firstProgressAt": -1}, {"firstProgressAt": 30},
+                        {"liveFrameUpdates": 1}, {"frameIncreases": 1}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                validate([row | changes], "twitch")
+
     def test_duplicate_switched_tab_or_wrong_scope(self):
         for rows in ([self.live, self.live], [self.live, self.live | {"tab": 3, "key": "other"}]):
             with self.assertRaises(ValueError):

@@ -45,6 +45,9 @@ assert.equal(starts,0);
 assert.equal(sample(live,"EN DIRECTO").live,true);
 assert.equal(sample(live,"Recent highlights").live,false);
 assert.equal(sample(live + "/videos").outcome,"navigation");
+const counters = sample(live,"","",false,{...player,webkitDecodedFrameCount:249});
+assert.equal(counters.frames,174);
+assert.equal(counters.decoded,249);
 for (const duration of [NaN,0,60]) {
   const vod = sample(live,"","",false,{...player,duration,seekable:{length:1,end:()=>200}});
   assert.equal(vod.indefinite,false);

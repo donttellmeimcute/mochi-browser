@@ -22,13 +22,16 @@ def validate(rows, scope="both"):
         if row["result"] != "complete":
             continue
         if (row["width"] <= 0 or row["videoSamples"] < 2 or row["maxStall"] >= 5
-                or max(row["frames"], row["presented"]) < 2):
+                or max(row["frames"], row["presented"], row.get("decoded", 0)) < 2):
             raise ValueError("Faltan muestras de vídeo en una reproducción completa")
         if row["service"] == "youtube":
             if (not row["ended"] or row["maxInterval"] >= 3 or row["duration"] <= 0
                     or row["progress"] < row["duration"] * 0.85):
                 raise ValueError("Falta el final del vídeo o no se pudo medir su avance")
         else:
+            if "firstProgressAt" in row and (not 0 <= row["playerAt"] <= row["firstProgressAt"]
+                                              or row["frameIncreases"] < 2):
+                raise ValueError("No se pudo comprobar el arranque del reproductor")
             sliding = row["edgeUpdates"] >= 2 and 12 <= row["edgeAdvance"] <= 50 + row["liveSeconds"]
             stream = row["indefiniteSamples"] >= 10 and (sliding or row["currentSamples"] >= 10)
             if (not row["live"] or row["ended"] or row["maxInterval"] >= 4 or row["maxStall"] >= 5

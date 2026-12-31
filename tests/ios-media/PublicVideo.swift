@@ -6,7 +6,7 @@ import WebKit
 private struct Reading: Decodable {
     let outcome: String
     let time, duration, edge: Double
-    let width, frames, presented: Int
+    let width, frames, decoded, presented: Int
     let ended, live, indefinite, currentBroadcast: Bool
 }
 
@@ -16,11 +16,14 @@ private struct Observation: Encodable {
     var result = "navigation"
     var samples = 0
     var videoSamples = 0
+    var playerAt = -1.0
+    var firstProgressAt = -1.0
     var progress = 0.0
     var maxStall = 0.0
     var maxInterval = 0.0
     var duration = 0.0
     var frames = 0
+    var decoded = 0
     var presented = 0
     var labelSamples = 0
     var indefiniteSamples = 0
@@ -32,6 +35,7 @@ private struct Observation: Encodable {
     var liveSeconds = 0.0
     var liveProgress = 0.0
     var liveFrameUpdates = 0
+    var frameIncreases = 0
     var liveSignals = 0
     var jumps = 0
     var width = 0
@@ -68,12 +72,20 @@ extension Browser {
         var lastAdvance: Date?
         var confirmed: Date?
         var lastPresented = 0
+        var lastQuality = 0
         var lastDecoded = 0
-        while Date().timeIntervalSince(start) < (expected ?? 70) + 65 {
+        let deadline = expected.map { $0 + 65 } ?? 240
+        while Date().timeIntervalSince(start) < deadline {
             try? await Task.sleep(nanoseconds:yt ? 390_000_000 : 880_000_000)
             guard current?.id == tab, ready, !filterError else { row.result = "sessionChanged"; break }
-            if let origin = firstFrame, Date().timeIntervalSince(origin) > (expected ?? 70) + 25 { break }
-            if firstFrame == nil && Date().timeIntervalSince(start) > 42 { break }
+            if let origin = firstFrame, Date().timeIntervalSince(origin) > (expected ?? 125) + 25 { break }
+            if firstFrame == nil {
+                // A cold WKWebView and an already visible player have different
+                // startup costs. Give the player time to start after it appears.
+                let elapsed = Date().timeIntervalSince(start)
+                let limit = row.playerAt < 0 ? 80 : min(100, row.playerAt + 42)
+                if elapsed > (yt ? 42 : limit) { break }
+            }
             guard let view = activePage, view.configuration.websiteDataStore.isPersistent == false else {
                 if current?.error.isEmpty == false { row.result = "loadError"; break }
                 continue
@@ -95,6 +107,7 @@ extension Browser {
             row.result = reading.outcome
             if gates.contains(row.result) || ["ad","offline","unavailable","mediaError"].contains(row.result) { break }
             guard reading.outcome == "player" else { continue }
+            if row.playerAt < 0 { row.playerAt = now.timeIntervalSince(start) }
             requested = true
             row.videoSamples += 1
             var movingEdge = false
@@ -120,14 +133,19 @@ extension Browser {
             if let confirmed {
                 row.liveSeconds = now.timeIntervalSince(confirmed)
                 if signalled { row.liveSignals += 1 }
-                if reading.frames > lastDecoded || reading.presented > lastPresented {
+                let increase = max(reading.frames - lastQuality, reading.decoded - lastDecoded,
+                                   reading.presented - lastPresented)
+                if increase > 0 {
                     row.liveFrameUpdates += 1
+                    row.frameIncreases += increase
                 }
             }
-            lastDecoded = reading.frames
+            lastQuality = reading.frames
+            lastDecoded = reading.decoded
             lastPresented = reading.presented
             row.ended = reading.ended
             row.frames = max(row.frames,reading.frames)
+            row.decoded = max(row.decoded,reading.decoded)
             row.presented = max(row.presented,reading.presented)
             row.width = max(row.width,reading.width)
             row.duration = reading.duration
@@ -139,7 +157,10 @@ extension Browser {
                     if gain > 0.025 && gain < delta + 1 && reading.width > 0 {
                         row.progress += gain
                         if confirmed != nil { row.liveProgress += gain }
-                        if firstFrame == nil { firstFrame = now }
+                        if firstFrame == nil {
+                            firstFrame = now
+                            row.firstProgressAt = now.timeIntervalSince(start)
+                        }
                         lastAdvance = now
                     } else if let lastAdvance {
                         if gain < -0.25 || gain >= delta + 1 { row.jumps += 1 }
@@ -151,7 +172,7 @@ extension Browser {
             lastPlayhead = reading.time
             if let expected, reading.ended {
                 let complete = abs(reading.duration - expected) < 2 && row.progress >= expected * 0.88 &&
-                    (row.presented >= 2 || row.frames >= 2)
+                    max(row.presented,row.frames,row.decoded) >= 2
                 row.result = complete && row.maxInterval < 3 && row.maxStall < 5 ? "complete" : "incomplete"
                 break
             }
@@ -163,12 +184,16 @@ extension Browser {
                     if evidence && !reading.ended {
                         confirmed = now
                         row.live = true
-                    } else if now.timeIntervalSince(firstFrame) >= 52 {
+                    } else if now.timeIntervalSince(firstFrame) >= 68 {
                         row.result = "unconfirmedLive"
                         break
                     }
                 }
-                if row.liveSeconds >= 42 || (row.liveSeconds >= 30 && row.liveProgress >= 30) {
+                // WebKit may report decoded frames in batches. Keep watching
+                // until two updates are observed, without seeking or reloading.
+                let sufficient = row.liveSeconds >= 30 && row.liveProgress >= 30 &&
+                    row.liveFrameUpdates >= 2 && row.liveSignals >= 2
+                if row.liveSeconds >= 76 || sufficient {
                     let moving = !row.ended && row.liveProgress >= 30 && row.maxStall < 5 && row.maxInterval < 4
                     if !moving { row.result = "stalled" }
                     else if row.liveFrameUpdates < 2 { row.result = "unconfirmedFrames" }
