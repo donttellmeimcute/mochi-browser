@@ -659,7 +659,8 @@ public final class BrowserActivity extends Activity {
                 break;
             case "stats":
                 row(title+(title.equals("1") ? " anuncio" : " anuncios")+"  ·  "+detail
-                        +(detail.equals("1") ? " rastreador" : " rastreadores"),"",null,true);
+                        +(detail.equals("1") ? " rastreador" : " rastreadores"),
+                        "Solicitudes bloqueadas. Un anuncio puede generar varios intentos.",null,true);
                 break;
             case "provider":
                 note("Buscador",true);

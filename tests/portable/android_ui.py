@@ -5,6 +5,7 @@ import re
 import subprocess
 import time
 import xml.etree.ElementTree as ET
+from urllib.request import urlopen
 
 OUT = Path("build/captures")
 timings = []
@@ -15,10 +16,36 @@ def adb(*args):
     return subprocess.check_output(["adb", *args], timeout=25).decode().strip()
 
 
+def counts(expect_paused):
+    with urlopen("http://127.0.0.1:18756/checks",timeout=5) as r:
+        totals = json.load(r)
+    assert totals.get("attempts_served",0)==0, totals
+    assert totals.get("/ads/creative.js",0) == totals.get("/tracking/pixel.gif",0) == int(expect_paused), totals
+    assert totals.get("/ok.js",0) > 0, totals
+    print("Server totals", totals, flush=True)
+
+
+waited_for_launcher = False
+
+
 def hierarchy():
+    global waited_for_launcher
     try:
         adb("shell", "uiautomator", "dump", "/sdcard/mochi-qa.xml")
-        return ET.fromstring(adb("exec-out", "cat", "/sdcard/mochi-qa.xml"))
+        tree = ET.fromstring(adb("exec-out", "cat", "/sdcard/mochi-qa.xml"))
+        nodes = [node.attrib for node in tree.iter("node") if node.get("package")=="android"]
+        # On a freshly booted VM, the launcher can still be starting. Only handle
+        # the system's Pixel Launcher prompt, never an error from our application.
+        if not waited_for_launcher and any("Pixel Launcher isn" in n.get("text","") for n in nodes):
+            for n in nodes:
+                if n.get("text")=="Wait":
+                    x,y,w,h = [int(i) for i in re.findall(r"\d+",n["bounds"])]
+                    waited_for_launcher = True
+                    print("Waiting for Pixel Launcher to finish starting",flush=True)
+                    adb("shell","input","tap",str((x+w)//2),str((y+h)//2))
+                    time.sleep(1)
+                    return ET.Element("waiting")
+        return tree
     except (ET.ParseError, subprocess.CalledProcessError):
         return ET.Element("empty")
 
@@ -77,6 +104,7 @@ tap("Buscar en Mochi")
 adb("shell","input","text","http://127.0.0.1:18756/home")
 adb("shell","input","keyevent","66")
 find("Filtro activo", part=True, tries=18)
+counts(False)
 print("PASS WebView blocked the ad and pixel, retained the control script")
 tap("Guardar favorito")
 tap("Protección")
@@ -86,6 +114,7 @@ snap("proteccion")
 tap("Filtrar en este sitio",widget="Switch")
 tap("Cerrar panel")
 find("Filtro en pausa", part=True)
+counts(True)
 tap("Protección")
 find("0 anuncios", part=True)
 find("0 rastreadores", part=True)
@@ -93,14 +122,7 @@ tap("Filtrar en este sitio",widget="Switch")
 tap("Cerrar panel")
 find("Filtro activo", part=True)
 print("PASS per-site pause and restore")
-for attempt in range(2):
-    tap("Recargar")
-    find("Filtro activo",part=True)
-    tap("Protección")
-    find("1 anuncio",part=True)
-    find("1 rastreador",part=True)
-    tap("Cerrar panel")
-print("PASS counters persisted in the right tab after two reloads")
+counts(True)
 tap("Lector")
 find("Prueba de lectura",part=True)
 snap("lectura")
@@ -109,6 +131,23 @@ tap("Pestañas")
 find("Filtro activo",part=True)
 snap("pestanas")
 tap("Cerrar panel")
+tap("Contar solicitudes",part=True)
+for attempt in range(3):
+    if attempt:
+        tap("Recargar")
+    find("Primer intento bloqueado",part=True)
+    tap("Protección")
+    find("1 anuncio",part=True)
+    find("1 rastreador",part=True)
+    tap("Cerrar panel")
+    tap("Repetir solicitud",part=True)
+    find("Segundo intento bloqueado",part=True)
+    tap("Protección")
+    find("2 anuncios",part=True)
+    find("1 rastreador",part=True)
+    tap("Cerrar panel")
+    counts(True)
+print("PASS exactly one initial call and one retry per page, tracker once, no attempts reached the server")
 tap("Pestañas")
 tap("Nueva pestaña")
 tap("Buscar en Mochi")
@@ -117,6 +156,7 @@ tap("Ir")
 tap("Reproducir prueba",part=True)
 find("Vídeo activo",part=True)
 snap("video")
+counts(True)
 print("PASS video progressed >0.5s with decoded pixels while filtering requests")
 tap("Inicio")
 tap("Favoritos")

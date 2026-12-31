@@ -2,6 +2,9 @@
 from base64 import b64decode
 from pathlib import Path
 import re
+import json
+from collections import Counter
+from threading import Lock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 18756
@@ -9,6 +12,9 @@ PIXEL = b64decode("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==")
 
 
 class Handler(BaseHTTPRequestHandler):
+    hits = Counter()
+    mutex = Lock()
+
     def clip(self, head=False):
         # Safari typically starts with a two-byte probe before requesting playable data.
         data = Path(__file__).with_name("clip.mp4").read_bytes()
@@ -48,10 +54,59 @@ class Handler(BaseHTTPRequestHandler):
             "/tracking/pixel.gif": ("image/gif", PIXEL)
         }
         name = self.path.split("?")[0]
+        if name == "/checks":
+            with self.mutex:
+                record = json.dumps(self.hits).encode("ascii")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(record)))
+            self.end_headers()
+            self.wfile.write(record)
+            return
+        if name in table:
+            with self.mutex:
+                self.hits[name] += 1
+                if "?attempt=" in self.path:
+                    self.hits["attempts_served"] += 1
         if name == "/video/clip.mp4":
             self.clip()
             return
-        if name == "/player":
+        if name == "/meter":
+            # Request resources from JS explicitly to separate parser preloading
+            # from a single attempt and from an intentional retry of one placement.
+            page = f"""<!doctype html><html lang="es"><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width,initial-scale=1">
+            <title>Contador</title><script src="/ok.js"></script>
+            <style>body{{font:18px system-ui;margin:10%}}button{{font-size:18px;padding:12px}}</style>
+            <p id="state">Midiendo</p><button id="again" disabled>Repetir solicitud</button>
+            <script>
+            const test = (kind, url) => new Promise(resolve => {{
+              const item = document.createElement(kind);
+              item.onload = () => resolve('loaded');
+              item.onerror = () => resolve('blocked');
+              item.src = 'http://localhost:{self.server.server_port}'+url;
+              document.body.appendChild(item);
+            }});
+            const ad = n => test('script','/ads/creative.js?attempt='+n);
+            const report = text => document.getElementById('state').textContent = text;
+            const button = document.getElementById('again');
+            async function start() {{
+              const one = await ad(1);
+              const tracker = await test('img','/tracking/pixel.gif?attempt=1');
+              if (window.control && !window.promo && one==='blocked' && tracker==='blocked') {{
+                report('Primer intento bloqueado');
+                button.disabled = false;
+              }} else report('Se recibió un recurso');
+            }}
+            button.onclick = async () => {{
+              button.disabled = true;
+              const two = await ad(2);
+              report(two==='blocked' && !window.promo ? 'Segundo intento bloqueado' : 'Se recibió el anuncio');
+            }};
+            window.addEventListener('load', start);
+            </script></html>"""
+            content, data = "text/html; charset=utf-8", page.encode()
+        elif name == "/player":
             page = f"""<!doctype html><html lang="es"><meta charset="utf-8">
             <meta name="viewport" content="width=device-width,initial-scale=1">
             <title>Prueba multimedia</title>
@@ -105,6 +160,8 @@ class Handler(BaseHTTPRequestHandler):
               const result = document.createElement('p');
               result.textContent = document.title;
               document.body.appendChild(result);
+              const meter = document.createElement('a');
+              meter.href='/meter'; meter.textContent='Contar solicitudes'; document.body.appendChild(meter);
             }})</script></html>"""
             content, data = "text/html; charset=utf-8", page.encode()
         elif name in table:

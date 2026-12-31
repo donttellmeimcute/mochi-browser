@@ -2,6 +2,8 @@
 
 Los escenarios locales cargan dos orígenes de bucle local. `fixture.py` publica una página con un script de control, otro que representa un anuncio y una imagen que representa un píxel de seguimiento. Con protección activa se exige que cargue el control y se bloqueen los otros dos. La pausa por sitio permite los tres. Al reactivar la protección se comprueba de nuevo el bloqueo.
 
+En Android, `/meter` crea de forma explícita una solicitud de script y otra de imagen. Se comprueba que el panel muestre un bloqueo de cada categoría. Al repetir una vez la solicitud del mismo anuncio, la prueba exige dos solicitudes publicitarias bloqueadas y una de seguimiento. Se repite el escenario tras dos recargas. El servidor cuenta cuántas peticiones llegaron y se exige que ninguna de las solicitudes del contador lo alcance. El HTML que referencia un recurso directamente puede dar lugar a más de un intento de WebView.
+
 La página `/player` solicita un MP4 de prueba mediante HTTP con soporte para rangos de bytes. Para pasar, el reloj del vídeo tiene que avanzar más de medio segundo, la dimensión decodificada debe ser 160 × 90 y el fotograma debe contener suficientes muestras rojas y verdes. También se verifica el estado del filtro. Esto comprueba el reproductor integrado y las reglas locales con un vídeo progresivo. No mide publicidad real ni comprueba HLS, DRM o la inserción de anuncios del servidor.
 
 El archivo `clip.mp4` es un patrón sintético sin sonido de dos segundos. Fue generado de cero con FFmpeg, sin archivos de entrada ni conexiones a servicios externos.
