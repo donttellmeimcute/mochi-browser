@@ -40,7 +40,9 @@ Pulsa el escudo para cambiar el filtrado general, crear una excepción para el s
 
 ## Qué se ha probado
 
-Los [escenarios locales](tests/portable/README.md) abren la aplicación, filtran un anuncio y un píxel de prueba y verifican que se siga reproduciendo vídeo. Las [pruebas con cinco vídeos de YouTube y diez directos de Twitch](docs/PRUEBAS.md) corresponden al cliente de Windows. Una sesión sin señales visibles de publicidad no permite garantizar el resultado en otra sesión o región.
+Los [escenarios locales](tests/portable/README.md) abren la aplicación, filtran un anuncio y un píxel de prueba y verifican que se siga reproduciendo vídeo. El [ensayo de un directo HLS](docs/PLATAFORMAS.md#directo-hls-local) comprobó el avance del vídeo, la actualización de la lista y la recepción de varios segmentos en Mac, iPhone, Android, Linux y Windows. En Linux funcionó el reproductor de la página con HLS.js. La carga nativa de una lista `.m3u8` falló en las dos arquitecturas.
+
+Las [pruebas con cinco vídeos de YouTube y diez directos de Twitch](docs/PRUEBAS.md) corresponden al cliente de Windows. Una sesión sin señales visibles de publicidad no permite garantizar el resultado en otra sesión o región.
 
 [Capturas, mediciones y ejecuciones de prueba](docs/PLATAFORMAS.md) · [Inicio en Linux](docs/plataformas/linux-inicio.png) · [Inicio en Windows](docs/inicio.png)
 

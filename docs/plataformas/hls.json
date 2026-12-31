@@ -1,0 +1,230 @@
+[
+  {
+    "platform": "macOS 15 · Apple Silicon",
+    "run": 52915153749,
+    "job": 163821855558,
+    "played_ms": 4518,
+    "red": 150,
+    "green": 135,
+    "playlist_starts": [
+      0,
+      1,
+      2
+    ],
+    "segments": [
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "leaks": 0,
+    "control": 5,
+    "player": "native"
+  },
+  {
+    "platform": "macOS 26.7.3 · Apple Silicon",
+    "run": 52917396314,
+    "job": 163829213024,
+    "played_ms": 4579,
+    "red": 150,
+    "green": 135,
+    "playlist_starts": [
+      0,
+      1,
+      2
+    ],
+    "segments": [
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "leaks": 0,
+    "control": 5,
+    "player": "native"
+  },
+  {
+    "platform": "iPhone 16 Pro simulado",
+    "run": 52915669542,
+    "job": 163823518448,
+    "played_ms": 4738,
+    "red": 152,
+    "green": 143,
+    "playlist_starts": [
+      0,
+      1,
+      2
+    ],
+    "segments": [
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "leaks": 0,
+    "control": 5,
+    "player": "native"
+  },
+  {
+    "platform": "iPhone 17 Pro simulado · iOS 26.5",
+    "run": 52917396314,
+    "job": 163829213024,
+    "played_ms": 4701,
+    "red": 151,
+    "green": 138,
+    "playlist_starts": [
+      0,
+      1,
+      2
+    ],
+    "segments": [
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "leaks": 0,
+    "control": 5,
+    "player": "native"
+  },
+  {
+    "platform": "Android 11",
+    "run": 52915669542,
+    "job": 163823518489,
+    "played_ms": 4503,
+    "red": 155,
+    "green": 136,
+    "playlist_starts": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "segments": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "leaks": 0,
+    "control": 1,
+    "player": "hls.js"
+  },
+  {
+    "platform": "Android 14",
+    "run": 52915669542,
+    "job": 163823518476,
+    "played_ms": 4594,
+    "red": 150,
+    "green": 137,
+    "playlist_starts": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "segments": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "leaks": 0,
+    "control": 1,
+    "player": "hls.js"
+  },
+  {
+    "platform": "Android 15",
+    "run": 52916199451,
+    "job": 163825340047,
+    "played_ms": 4525,
+    "red": 150,
+    "green": 137,
+    "playlist_starts": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "segments": [
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "leaks": 0,
+    "control": 1,
+    "player": "hls.js"
+  },
+  {
+    "platform": "Linux x86-64",
+    "run": 52915669542,
+    "job": 163823518452,
+    "played_ms": 4749,
+    "red": 152,
+    "green": 139,
+    "playlist_starts": [
+      0,
+      1,
+      2
+    ],
+    "segments": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "leaks": 0,
+    "control": 1,
+    "player": "hls.js"
+  },
+  {
+    "platform": "Linux ARM64",
+    "run": 52915669542,
+    "job": 163823518428,
+    "played_ms": 4747,
+    "red": 152,
+    "green": 139,
+    "playlist_starts": [
+      0,
+      1
+    ],
+    "segments": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "leaks": 0,
+    "control": 1,
+    "player": "hls.js"
+  },
+  {
+    "platform": "Windows x64",
+    "played_ms": 4536,
+    "red": 132,
+    "green": 133,
+    "playlist_starts": [
+      0,
+      1
+    ],
+    "segments": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "leaks": 0,
+    "control": 1,
+    "player": "hls.js"
+  }
+]

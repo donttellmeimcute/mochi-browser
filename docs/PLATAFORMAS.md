@@ -18,7 +18,7 @@ Descarga [SHA256SUMS.txt](https://github.com/donttellmeimcute/mochi-browser/rele
 
 El [servidor de prueba](../tests/portable/fixture.py) solo escucha en la interfaz local. La sesión abre una página, comprueba el script normal, bloquea un script de publicidad y un píxel de seguimiento, y deja pasar ambos al pausar el filtro del sitio. Al volver a activarlo se espera que ambos recursos vuelvan a quedar bloqueados. Las pruebas también recorren el lector, el historial y los favoritos.
 
-Para comprobar el vídeo usamos un [patrón de dos segundos](../tests/portable/README.md). Se exige que el reloj avance más de 0,5 segundos, que la resolución decodificada sea de 160 × 90 y que haya píxeles rojos y verdes en el fotograma. El script de control debe seguir funcionando al mismo tiempo. La prueba no cubre transmisiones en directo, publicidad insertada en el servidor ni contenido protegido por DRM.
+Para comprobar el vídeo usamos un [patrón de dos segundos](../tests/portable/README.md). Se exige que el reloj avance más de 0,5 segundos, que la resolución decodificada sea de 160 × 90 y que haya píxeles rojos y verdes en el fotograma. El script de control debe seguir funcionando al mismo tiempo. Este primer escenario cubre vídeo MP4 progresivo. Hay una [prueba separada de HLS](#directo-hls-local).
 
 | Plataforma | Paquete y entorno | Resultado |
 | --- | --- | --- |
@@ -30,6 +30,33 @@ Para comprobar el vídeo usamos un [patrón de dos segundos](../tests/portable/R
 | [Android](https://github.com/donttellmeimcute/mochi-browser/actions/runs/52911634616) | El mismo APK ARM64 firmado para pruebas, emuladores x86-64 de Android 11, 14 y 15 con traducción ARM64 | Instalación, Intro, botón Ir, bloqueo y pausa, contadores tras dos recargas, vídeo, lector y reinicio. Los favoritos persistieron y el historial quedó vacío tras cerrar el proceso. |
 
 En Apple la sesión de navegación completa usa una compilación de depuración y un perfil temporal. Una [segunda prueba de interfaz en iPhone](https://github.com/donttellmeimcute/mochi-browser/actions/runs/52912551812) usó la aplicación de distribución extraída del ZIP del simulador. XCTest escribió una dirección en la barra de inicio, pulsó Ir, comprobó que WebKit mostrara «Filtro activo» y abrió los interruptores de protección. La distribución no incluye el controlador de pruebas. Los archivos de Xcode se extrajeron en otra carpeta con espacios en el nombre. La compilación para iPhone se repitió allí sin descargar Blood.
+
+## Directo HLS local
+
+Después de publicar la versión 0.2.0 generamos un [directo local](../tests/portable/README.md#directo-hls-de-prueba) con el mismo patrón de color. La lista de reproducción avanza cada dos segundos. Se usaron los paquetes portátiles de Linux, el APK en emuladores de Android, el proyecto de Xcode en modo de depuración y el cliente de pruebas de Windows. Cada ejecución de GitHub Actions verificó la suma de su descarga pública. Los enlaces de la tabla apuntan al trabajo que produjo cada medición. Algunos trabajos se repitieron por separado.
+
+Para pasar se exigen al menos 4,5 segundos de avance, píxeles de ambos colores, tres segmentos diferentes y dos versiones de la lista. La prueba termina en cuanto se cumplen las condiciones. La última columna indica cuántas solicitudes del anuncio y del rastreador de la página de vídeo llegaron al servidor.
+
+| Plataforma | Reproductor | Avance | Versiones de la lista | Segmentos distintos | Solicitudes recibidas |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [macOS 15 · Apple Silicon](https://github.com/donttellmeimcute/mochi-browser/actions/runs/52915153749/job/163821855558) | HLS nativo | 4,518 s | 3 | 5 | 0 |
+| [macOS 26.7.3 · Apple Silicon](https://github.com/donttellmeimcute/mochi-browser/actions/runs/52917396314/job/163829213024) | HLS nativo | 4,579 s | 3 | 5 | 0 |
+| [iPhone 16 Pro simulado](https://github.com/donttellmeimcute/mochi-browser/actions/runs/52915669542/job/163823518448) | HLS nativo | 4,738 s | 3 | 5 | 0 |
+| [iPhone 17 Pro simulado · iOS 26.5](https://github.com/donttellmeimcute/mochi-browser/actions/runs/52917396314/job/163829213024) | HLS nativo | 4,701 s | 3 | 5 | 0 |
+| [Android 11](https://github.com/donttellmeimcute/mochi-browser/actions/runs/52915669542/job/163823518489) | HLS.js | 4,503 s | 4 | 6 | 0 |
+| [Android 14](https://github.com/donttellmeimcute/mochi-browser/actions/runs/52915669542/job/163823518476) | HLS.js | 4,594 s | 4 | 6 | 0 |
+| [Android 15](https://github.com/donttellmeimcute/mochi-browser/actions/runs/52916199451/job/163825340047) | HLS.js | 4,525 s | 4 | 5 | 0 |
+| [Linux x86-64](https://github.com/donttellmeimcute/mochi-browser/actions/runs/52915669542/job/163823518452) | HLS.js | 4,749 s | 3 | 4 | 0 |
+| [Linux ARM64](https://github.com/donttellmeimcute/mochi-browser/actions/runs/52915669542/job/163823518428) | HLS.js | 4,747 s | 2 | 4 | 0 |
+| [Windows x64](../tests/portable/windows_hls.py) | HLS.js | 4,536 s | 2 | 4 | 0 |
+
+En Ubuntu 24.04, la reproducción HLS nativa falló al leer la lista en [x86-64](https://github.com/donttellmeimcute/mochi-browser/actions/runs/52915153749/job/163821855637) y en [ARM64](https://github.com/donttellmeimcute/mochi-browser/actions/runs/52915153749/job/163821855624). El motor indicó `NotSupportedError` antes de pedir segmentos. En la misma versión del navegador funcionó el reproductor de la página con [HLS.js y Media Source Extensions](https://github.com/video-dev/hls.js). HLS.js es una dependencia del sitio de prueba. Un enlace directo a una lista `.m3u8` puede seguir fallando en Linux.
+
+En macOS 15 se conserva la prueba completada con el proyecto descargado. GitHub canceló otra ejecución en la cola por falta de equipos disponibles. En iOS 26.5, la [primera preparación del simulador](https://github.com/donttellmeimcute/mochi-browser/actions/runs/52916326615/job/163825721613) excedió cinco minutos durante la migración de datos antes de abrir Mochi. La repetición con Xcode 26.6 dejó hasta quince minutos para arrancar el simulador. Se mantuvieron los mismos criterios de reproducción.
+
+En [la primera prueba de Android 15 con HLS.js](https://github.com/donttellmeimcute/mochi-browser/actions/runs/52915669542/job/163823518413) un diálogo del sistema indicaba que Pixel Launcher no respondía. La prueba se detuvo antes de iniciar la reproducción. La fila de Android 15 corresponde a una nueva ejecución con el mismo APK en otro emulador y con el lanzador operativo.
+
+Los [datos de la prueba](plataformas/hls.json) incluyen las secuencias de la lista, los segmentos solicitados y las muestras de color. Cada segmento repite el mismo patrón de dos segundos. El reloj dibujado en el patrón se reinicia en cada repetición. El ensayo usa una señal local con una sola calidad, sin cifrado y sin publicidad incrustada en los segmentos. No simula el reproductor de Twitch ni verifica su servicio de anuncios. [Ver captura del directo de prueba en Android 11](plataformas/android-directo.png).
 
 ## Arranque
 
