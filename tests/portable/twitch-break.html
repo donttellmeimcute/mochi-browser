@@ -43,7 +43,11 @@ window.testBreak = async (install, capture = false) => {
     const a = root.getBoundingClientRect(), b = mask()?.getBoundingClientRect();
     return !!b && Math.abs(a.x - b.x)<1 && Math.abs(a.y - b.y)<1 &&
       Math.abs(a.width - b.width)<1 && Math.abs(a.height - b.height)<1 &&
-      document.elementFromPoint(a.x+a.width/2,a.y+a.height/2) === mask();
+      [[.5,.5],[.03,.03],[.97,.03],[.03,.97],[.97,.97]].every(([x,y])=>{
+        const left=a.x+a.width*x, top=a.y+a.height*y;
+        return (left>=innerWidth || top>=innerHeight || left<0 || top<0) ? x!==.5 :
+          document.elementFromPoint(left,top) === mask();
+      });
   };
   const assert = (value, name) => {
     if (!value) throw new Error(name);
@@ -153,6 +157,10 @@ window.testBreak = async (install, capture = false) => {
     await wait(()=>small.readyState>=2 && small.videoWidth,"second video available");
     await delay(300);
     assert(covered() && !small.hasAttribute("popover"),"unrelated video unchanged");
+    const oldPicture = document.createElement("video");
+    oldPicture.className="pbyp-player-instance";
+    oldPicture.hidden=true;
+    companion.before(oldPicture);
     companion.className="pbyp-player-instance";
     const bounds = root.getBoundingClientRect();
     const canEnlarge = !!small.showPopover && root.clientWidth>=340 && root.clientHeight>=175 &&
@@ -187,6 +195,8 @@ window.testBreak = async (install, capture = false) => {
       await delay(310);
       assert(covered() && !small.hasAttribute("popover"),"compact player fallback");
     }
+    assert(!oldPicture.hasAttribute("popover"),"inactive chat picture ignored");
+    oldPicture.remove();
     companion.remove();
     await wait(()=>covered() && !small.hasAttribute("popover") &&
       !mask().hasAttribute("data-picture"),"removed chat picture leaves countdown");
@@ -194,9 +204,15 @@ window.testBreak = async (install, capture = false) => {
     await wait(covered,"remute during ad");
     const same = mask();
     for (const number of [1,2,3]) {
-      label.textContent = "Anuncio " + number + " de 3";
-      await delay(100);
-      assert(covered() && mask() === same, "consecutive break " + number);
+      label.textContent = "Anuncio " + number + " de 3 (0:12)";
+      await wait(()=>covered() && mask() === same &&
+        mask().shadowRoot.textContent.includes("Pausa "+number+" de 3 · 0:12"), "consecutive break " + number);
+      if (number===1) {
+        label.remove();
+        await delay(65);
+        assert(covered() && mask()===same,"no flash or audio between pod labels");
+        root.appendChild(label);
+      }
     }
     label.textContent = "Anuncio (0:09)";
     await wait(()=>mask()?.shadowRoot.textContent.includes("0:09"),"countdown follows player");

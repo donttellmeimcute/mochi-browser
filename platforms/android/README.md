@@ -18,7 +18,7 @@ El APK se publica fuera de Google Play. Es una compilación de prueba con una cl
 
 ## Vídeo protegido
 
-En la compilación 4, abre **Ajustes → Vídeo protegido** para consultar el módulo Widevine de Android. El diagnóstico consulta el nivel que reconoce el proveedor y, si está disponible, abre y cierra una sesión local de [MediaDrm](https://developer.android.com/reference/android/media/MediaDrm). No solicita claves, identificadores ni licencias al hacer esta prueba.
+A partir de la compilación 4, abre **Ajustes → Vídeo protegido** para consultar el módulo Widevine de Android. El diagnóstico consulta el nivel que reconoce el proveedor y, si está disponible, abre y cierra una sesión local de [MediaDrm](https://developer.android.com/reference/android/media/MediaDrm). No solicita claves, identificadores ni licencias al hacer esta prueba.
 
 Para la reproducción, un sitio HTTPS puede pedir el [identificador de contenido protegido](https://developer.android.com/reference/android/webkit/PermissionRequest#RESOURCE_PROTECTED_MEDIA_ID). Mochi muestra el origen y te permite denegar el permiso. Solo se puede conceder para el mismo origen de la pestaña activa. Un dominio distinto dentro de un marco, una petición que incluye audio o cámara y una página en segundo plano se rechazan. Una página que recibe permiso puede reconocer el dispositivo. Cierra la pestaña para descartar el permiso de WebView.
 

@@ -77,9 +77,11 @@
     // Avoid channel descriptions, chat, document titles and hidden ad templates.
     const text = (root.innerText || "").replace(/\s+/g," ");
     if (!label && !message.test(text)) return null;
+    const pod = text.match(/\b(?:anuncio|publicidad|ad|advertisement)\s+(\d{1,2})\s+(?:de|of)\s+(\d{1,2})\b/i);
     const clock = label?.innerText?.match(/\b\d{1,2}:[0-5]\d\b/) ||
-      text.match(/(?:anuncio|publicidad|ad|advertisement)\s*\(\s*(\d{1,2}:[0-5]\d)\s*\)/i);
-    return {timer: clock?.[1] || clock?.[0] || ""};
+      text.match(/(?:anuncio|publicidad|ad|advertisement)(?:\s+\d+\s+(?:de|of)\s+\d+)?\s*\(\s*(\d{1,2}:[0-5]\d)\s*\)/i);
+    return {timer: clock?.[1] || clock?.[0] || "", pod: pod ? pod[1]+" de "+pod[2] : "",
+      more: !!pod && Number(pod[1])<Number(pod[2])};
   }
   // Twitch sometimes keeps the actual live picture above chat, already
   // muted. Enlarge that same element while the main player shows an ad.
@@ -99,15 +101,12 @@
   }
   function showPicture() {
     const {root,cover,picture} = active;
-    const video = document.querySelector(companion+" video,video"+companion);
+    const video = [...document.querySelectorAll(companion+" video,video"+companion)].find(v=>
+      v.showPopover && !root.contains(v) && (v.muted || v.volume===0) && !v.paused && !v.ended &&
+      v.readyState>=2 && v.videoWidth && rendered(v) && document.pictureInPictureElement !== v &&
+      document.fullscreenElement !== v && (v===picture?.video || !v.hasAttribute("popover")));
     if (picture && picture.video !== video) returnPicture();
-    if (!video?.showPopover || root.contains(video) || !(video.muted || video.volume===0) || video.paused ||
-        video.ended || video.readyState < 2 || !video.videoWidth || !rendered(video) ||
-        document.pictureInPictureElement === video || document.fullscreenElement === video ||
-        (!active.picture && video.hasAttribute("popover"))) {
-      returnPicture();
-      return false;
-    }
+    if (!video) return false;
     const {left,top,width,height,right,bottom} = cover.getBoundingClientRect();
     if (width < 340 || height < 175 || left < -1 || top < -1 ||
         right > innerWidth+1 || bottom > innerHeight+1 ||
@@ -168,7 +167,9 @@
     cover.setAttribute("data-mochi-break","twitch");
     cover.setAttribute("role","group");
     cover.setAttribute("aria-label","Pausa de Twitch");
-    cover.style.cssText = "all:initial;position:absolute!important;inset:0!important;z-index:2147483647!important;display:grid!important;place-items:center;overflow:hidden;background:#261725!important;pointer-events:auto!important";
+    // WebView 83 silently ignores the CSS inset shorthand and would put the
+    // notice below the player. Pin every edge explicitly on every platform.
+    cover.style.cssText = "all:initial;position:absolute!important;top:0!important;right:0!important;bottom:0!important;left:0!important;z-index:2147483647!important;display:grid!important;place-items:center;overflow:hidden;background:#261725!important;pointer-events:auto!important";
     const box = cover.attachShadow({mode:"open"});
     const style = document.createElement("style");
     style.textContent = ":host([data-picture]) div{display:flex!important;justify-content:center;align-items:center;align-self:end;height:46px!important;font-size:13px!important}:host([data-picture]) span[aria-hidden]{display:none}";
@@ -185,7 +186,7 @@
     show.textContent = "Mostrar reproductor";
     show.addEventListener("click", e => {
       if (!e.isTrusted || active?.cover !== cover) return;
-      bypass = root;
+      bypass = {root,path:location.pathname};
       unmask();
     });
     for (const type of ["click","mousedown","mouseup","pointerdown","pointerup","dblclick"])
@@ -197,7 +198,7 @@
       position = {value:root.style.position,priority:root.style.getPropertyPriority("position")};
       root.style.setProperty("position","relative","important");
     }
-    active = {root,cover,status,position,mutes:new Map(),path:location.pathname};
+    active = {root,cover,status,position,mutes:new Map(),path:location.pathname,until:0};
     root.appendChild(cover);
   }
   function check() {
@@ -217,13 +218,31 @@
       }
       if (target) break;
     }
+    // Between ads the player can replace the countdown over multiple frames.
+    // Bridge that gap only on the same playing media in a known ad pod.
+    // Never delay a dialog, an error, a channel switch or a user's override.
+    if (active && !target && active.more && active.cover.isConnected &&
+        active.path === location.pathname && rendered(active.root) &&
+        [...active.mutes.keys()].some(m=>m.localName==="video" && !m.paused && active.root.contains(m)) &&
+        ![...active.root.querySelectorAll(gate)].some(el=>rendered(el,active.root))) {
+      const now = performance.now();
+      if (!active.until) active.until = now+180;
+      if (now<active.until) {
+        checkTimer = setTimeout(check,Math.ceil(active.until-now));
+        return;
+      }
+    }
     if (active && (active.root !== target || !active.cover.isConnected || active.path !== location.pathname)) unmask();
-    if (bypass !== target) bypass = null;
-    if (target && target !== bypass) {
+    if (bypass && (bypass.root !== target || bypass.path !== location.pathname)) bypass = null;
+    if (target && !bypass) {
       if (!active) mask(target);
+      active.until = 0;
+      active.more = ad.more;
       target.querySelectorAll("video,audio").forEach(mute);
-      const line = showPicture() ? "Directo sin audio" + (ad.timer ? " · " + ad.timer : "") :
-        "Volvemos al directo" + (ad.timer ? " en " + ad.timer : " en cuanto termine la pausa");
+      const clock = ad.timer ? " · " + ad.timer : "";
+      const line = showPicture() ? "Directo sin audio" + clock :
+        ad.pod ? "Pausa " + ad.pod + clock :
+          "Volvemos al directo" + (ad.timer ? " en " + ad.timer : " en cuanto termine la pausa");
       if (active.status.textContent !== line) active.status.textContent = line;
     }
     // Also notice a badge hidden by an ancestor's CSS rather than removed.
