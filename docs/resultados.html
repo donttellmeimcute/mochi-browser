@@ -43,6 +43,9 @@ tr:last-child td{border-bottom:none}
 .hint,details{padding:14px 18px;border-radius:15px;background:#f9f5ff;font-size:15px;margin-top:16px}
 .hint{background:#fff6e8;color:#684429}
 .hint p,details p{margin:8px 0 0}
+.examples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:12px;margin:18px 0 12px}
+.examples img{display:block;width:100%;height:auto;border-radius:10px;margin-bottom:5px;border:1px solid #f3d5e2}
+.examples a{font-size:14px;line-height:1.4}
 summary{color:#673881;font-weight:650;cursor:pointer}
 .meta{font-size:14px;margin-bottom:0}
 .run{display:grid;grid-template-columns:25px 1fr 98px;gap:10px;margin:7px auto;font-size:14px;font-variant-numeric:tabular-nums}
@@ -67,7 +70,7 @@ footer{padding:0 8px 38px;font-size:14px;color:#765c70}
 <circle cx="17" cy="36" r="1.4"/><circle cx="35" cy="36" r="1.4"/>
 <path d="M22 39Q24 43 26 39Q28 43 30 39" fill="none"/>
 </svg>
-Mochi <small>0.1.0 · Windows x64</small>
+Mochi <small>0.1.2 · Windows x64</small>
 </div>
 <nav aria-label="Secciones"><a href="#twitch">Twitch</a><a href="#youtube">YouTube</a><a href="#inicio">Arranque</a><a href="#metodo">Método</a></nav>
 </div>
@@ -76,64 +79,90 @@ Mochi <small>0.1.0 · Windows x64</small>
 <div class="stats">
 <a href="#twitch">Twitch<b>10 de 10</b><span>Directos reproducidos a 720p</span></a>
 <a href="#youtube">YouTube<b>5 de 5</b><span>Vídeos terminados en la última serie</span></a>
-<a href="#inicio">Inicio en menos de 500 ms<b>9 de 10</b><span>Procesos con la pantalla inicial lista</span></a>
+<a href="#inicio">Inicio en menos de 500 ms<b>8 de 20</b><span>Procesos con la pantalla inicial lista</span></a>
 </div>
 </header>
 <main>
 <section id="twitch">
 <div class="tag">01 · Twitch</div>
 <h2>Diez directos seguidos</h2>
-<p>El vídeo avanzó un total de <strong>299,84 segundos</strong>. Aparecieron indicadores publicitarios en <strong>0 de 324 observaciones</strong>. El filtro bloqueó 40 solicitudes publicitarias y 76 de rastreo.</p>
+<p>El vídeo avanzó un total de <strong>607,03 segundos</strong>. Aparecieron indicadores publicitarios en <strong>0 de 630 observaciones</strong>. El filtro bloqueó 40 solicitudes publicitarias y 109 de rastreo.</p>
 <div class="table" tabindex="0" role="region" aria-label="Reproducción y bloqueos por canal">
 <table><thead><tr><th>Canal</th><th>Calidad</th><th>Avance (s)</th><th>Pausa máx.</th><th>Señales</th><th>Pub. bloq.</th><th>Rastreo bloq.</th></tr></thead>
-<tbody><tr><td class="name">crittervision</td><td>720p</td><td>30,37</td><td>0</td><td>0</td><td>4</td><td>7</td></tr>
-<tr><td class="name">wildlifecam</td><td>720p</td><td>29,94</td><td>0</td><td>0</td><td>4</td><td>7</td></tr>
-<tr><td class="name">birdgardensofnaples</td><td>720p</td><td>30,00</td><td>0</td><td>0</td><td>4</td><td>8</td></tr>
-<tr><td class="name">californiabirbs</td><td>720p</td><td>30,39</td><td>0</td><td>0</td><td>4</td><td>8</td></tr>
-<tr><td class="name">theworldbirdsanctuary</td><td>720p</td><td>27,93</td><td>2</td><td>0</td><td>4</td><td>8</td></tr>
-<tr><td class="name">wolfconservationcenter</td><td>720p</td><td>29,82</td><td>0</td><td>0</td><td>4</td><td>7</td></tr>
-<tr><td class="name">dalscone</td><td>720p</td><td>30,32</td><td>0</td><td>0</td><td>4</td><td>8</td></tr>
-<tr><td class="name">hoothouselivestream</td><td>720p</td><td>29,81</td><td>0</td><td>0</td><td>4</td><td>7</td></tr>
-<tr><td class="name">alveus</td><td>720p</td><td>31,21</td><td>0</td><td>0</td><td>4</td><td>8</td></tr>
-<tr><td class="name">city_cat_tv</td><td>720p</td><td>30,05</td><td>0</td><td>0</td><td>4</td><td>8</td></tr>
+<tbody><tr><td class="name">directo-01</td><td>720p</td><td>60,14</td><td>0</td><td>0</td><td>4</td><td>10</td></tr>
+<tr><td class="name">directo-02</td><td>720p</td><td>61,17</td><td>0</td><td>0</td><td>4</td><td>11</td></tr>
+<tr><td class="name">directo-03</td><td>720p</td><td>60,80</td><td>0</td><td>0</td><td>4</td><td>11</td></tr>
+<tr><td class="name">directo-04</td><td>720p</td><td>61,60</td><td>0</td><td>0</td><td>4</td><td>11</td></tr>
+<tr><td class="name">directo-05</td><td>720p</td><td>60,72</td><td>0</td><td>0</td><td>4</td><td>11</td></tr>
+<tr><td class="name">directo-06</td><td>720p</td><td>60,41</td><td>0</td><td>0</td><td>4</td><td>11</td></tr>
+<tr><td class="name">directo-07</td><td>720p</td><td>60,91</td><td>0</td><td>0</td><td>4</td><td>11</td></tr>
+<tr><td class="name">directo-08</td><td>720p</td><td>60,81</td><td>0</td><td>0</td><td>4</td><td>11</td></tr>
+<tr><td class="name">directo-09</td><td>720p</td><td>60,41</td><td>0</td><td>0</td><td>4</td><td>11</td></tr>
+<tr><td class="name">directo-10</td><td>720p</td><td>60,06</td><td>4</td><td>0</td><td>4</td><td>11</td></tr>
 </tbody></table></div>
 <p class="meta">La pausa máxima se expresa en muestras consecutivas sin avance, tomadas aproximadamente cada segundo. Las últimas dos columnas cuentan solicitudes bloqueadas.</p>
-<div class="hint"><strong>Repetición de theworldbirdsanctuary</strong>
-<p>Durante 120 intervalos se midieron 116,89 s de avance, 3.052 fotogramas y 0 descartados. El reproductor indicó pausa en 3 muestras y falta de datos en 0 muestras. La reproducción se recuperó sola. Se desconoce la causa.</p></div>
+<p>El último canal marcó pausa en 4 muestras y falta de datos en 4. Se recuperó sin recargar. En los diez canales el vídeo avanzó al menos un minuto.</p>
+<div class="hint"><strong>La sesión no tuvo pausas publicitarias identificables.</strong>
+<p>Para comprobar la protección añadimos, al finalizar cada observación, un rótulo local con el texto «Anuncio (0:17)». En los 10 reproductores se cubrió la imagen, se silenció el vídeo y se restauró el sonido anterior al retirar el rótulo. La espera impuesta por Twitch se mantiene.</p></div>
+<div class="examples" role="group" aria-label="Capturas de la prueba local con barras de color">
+<a href="pruebas/twitch-pausa.png"><img src="pruebas/twitch-pausa.png" alt="Pantalla de espera con un corazón rosa y 17 segundos de cuenta atrás">Pausa sin imagen del directo</a>
+<a href="pruebas/twitch-secundario.png"><img src="pruebas/twitch-secundario.png" alt="Señal de prueba ampliada con el aviso Directo sin audio">Con imagen secundaria</a>
+<a href="pruebas/twitch-directo.png"><img src="pruebas/twitch-directo.png" alt="La señal de prueba ocupa el reproductor tras la pausa">Regreso al directo</a>
+</div>
+<p class="meta">Estas tres capturas proceden de una prueba local con barras de color. Se verificaron <a href="pruebas/twitch-pausa-local.json">41 condiciones</a> en Windows, Mac y el simulador de iPhone.</p>
+<details><summary>Cómo se probó el rótulo en los diez reproductores reales</summary>
+<p>Después de observar cada emisión comprobamos el centro y cuatro puntos próximos a las esquinas del vídeo en diez muestras de la simulación. La cubierta estaba al frente en 490 puntos. En los otros 10, un diálogo del sitio estaba encima de la cubierta. No se cerró el diálogo.</p>
+<p>La mediana hasta la primera muestra cubierta y en silencio fue de 135 ms. Este intervalo incluye el sondeo. El vídeo avanzó 694 fotogramas en total durante las simulaciones.</p>
+<div class="table" tabindex="0" role="region" aria-label="Simulaciones por canal"><table>
+<thead><tr><th>Canal</th><th>1.ª muestra (ms)</th><th>Fotogramas</th><th>Cubierta</th><th>Diálogo</th><th>Sonido restaurado</th></tr></thead>
+<tbody><tr><td class="name">directo-01</td><td>126</td><td>85</td><td>50</td><td>0</td><td>Sí</td></tr>
+<tr><td class="name">directo-02</td><td>176</td><td>94</td><td>50</td><td>0</td><td>Sí</td></tr>
+<tr><td class="name">directo-03</td><td>144</td><td>87</td><td>50</td><td>0</td><td>Sí</td></tr>
+<tr><td class="name">directo-04</td><td>148</td><td>89</td><td>50</td><td>0</td><td>Sí</td></tr>
+<tr><td class="name">directo-05</td><td>362</td><td>119</td><td>50</td><td>0</td><td>Sí</td></tr>
+<tr><td class="name">directo-06</td><td>152</td><td>45</td><td>50</td><td>0</td><td>Sí</td></tr>
+<tr><td class="name">directo-07</td><td>120</td><td>45</td><td>50</td><td>0</td><td>Sí</td></tr>
+<tr><td class="name">directo-08</td><td>122</td><td>44</td><td>50</td><td>0</td><td>Sí</td></tr>
+<tr><td class="name">directo-09</td><td>123</td><td>42</td><td>50</td><td>0</td><td>Sí</td></tr>
+<tr><td class="name">directo-10</td><td>121</td><td>44</td><td>40</td><td>10</td><td>Sí</td></tr>
+</tbody></table></div>
+<p><a href="pruebas/twitch-012.json">Datos de la sesión y las simulaciones</a></p></details>
 <details><summary>Cómo se confirmó que eran emisiones en vivo</summary>
 <p>Se exigió una señal de directo además de un reproductor visible, dimensiones válidas y un reloj de vídeo que avanzara. Los diez canales mostraron el contador de tiempo de emisión. Se buscaron etiquetas de anuncio, cuentas regresivas, pausas publicitarias y espacios laterales visibles.</p>
-<p><a href="pruebas/twitch.json">Datos de los diez canales</a> · <a href="pruebas/twitch-repeticion.json">Datos de la repetición</a></p></details>
+<p><a href="pruebas/twitch-012.json">Serie actual</a> · <a href="pruebas/twitch-011.json">Serie de 0.1.1</a> · <a href="pruebas/twitch.json">Serie de 0.1.0</a></p></details>
 </section>
 <section id="youtube">
 <div class="tag">02 · YouTube</div>
 <h2>Cinco vídeos en la misma pestaña</h2>
-<p>Se verificaron 301,905 s de vídeo en 1.079 observaciones. Vídeos con señales publicitarias <strong>0 de 5</strong>. Vídeos con avisos de bloqueo <strong>0 de 5</strong>.</p>
+<p>Se verificaron 301,905 s de vídeo en 1.019 observaciones. Vídeos con señales publicitarias <strong>0 de 5</strong>. Vídeos con avisos de bloqueo <strong>0 de 5</strong>.</p>
 <div class="table" tabindex="0" role="region" aria-label="Resultados de la serie final de YouTube">
 <table><thead><tr><th>Vídeo</th><th>Duración (s)</th><th>Terminó</th><th>Muestras</th><th>Señal</th><th>Aviso</th><th>Pub. bloq.</th></tr></thead>
-<tbody><tr><td class="name">Me at the zoo</td><td>19,02</td><td>Sí</td><td>68</td><td>No</td><td>No</td><td>7</td></tr>
-<tr><td class="name">Surprised Kitty (Original)</td><td>16,72</td><td>Sí</td><td>60</td><td>No</td><td>No</td><td>6</td></tr>
-<tr><td class="name">Sneezing Baby Panda | Original Video</td><td>18,08</td><td>Sí</td><td>64</td><td>No</td><td>No</td><td>5</td></tr>
-<tr><td class="name">Talking cat says Oh Long Johnson</td><td>38,90</td><td>Sí</td><td>152</td><td>No</td><td>No</td><td>5</td></tr>
-<tr><td class="name">Yosemitebear Mountain Double Rainbow 1-8-10</td><td>209,18</td><td>Sí</td><td>735</td><td>No</td><td>No</td><td>6</td></tr>
+<tbody><tr><td class="name">Me at the zoo</td><td>19,02</td><td>Sí</td><td>61</td><td>No</td><td>No</td><td>7</td></tr>
+<tr><td class="name">Surprised Kitty (Original)</td><td>16,72</td><td>Sí</td><td>52</td><td>No</td><td>No</td><td>6</td></tr>
+<tr><td class="name">Sneezing Baby Panda | Original Video</td><td>18,08</td><td>Sí</td><td>60</td><td>No</td><td>No</td><td>5</td></tr>
+<tr><td class="name">Talking cat says Oh Long Johnson</td><td>38,90</td><td>Sí</td><td>146</td><td>No</td><td>No</td><td>5</td></tr>
+<tr><td class="name">Yosemitebear Mountain Double Rainbow 1-8-10</td><td>209,18</td><td>Sí</td><td>700</td><td>No</td><td>No</td><td>6</td></tr>
 </tbody></table></div>
 <p class="meta">«Señal» incluye estados publicitarios del reproductor y etiquetas o espacios publicitarios visibles. «Aviso» refleja mensajes detectados sobre el uso de bloqueadores.</p>
-<details><summary>Qué cambió entre las tres sesiones</summary>
-<p>En la serie inicial el cuarto vídeo indicó un estado publicitario al cargar. Se ajustó el filtrado de espacios publicitarios del documento inicial y las reglas de red. Después se repitió la misma lista en dos perfiles de prueba nuevos.</p>
+<details><summary>Qué cambió entre las cinco sesiones</summary>
+<p>En la serie inicial el cuarto vídeo indicó un estado publicitario al cargar. Se ajustó el filtrado de espacios publicitarios del documento inicial y las reglas de red. Después se repitió la misma lista en perfiles de prueba nuevos.</p>
 <div class="table"><table><thead><tr><th>Serie</th><th>Terminados</th><th>Muestras</th><th>Con señal</th><th>Con aviso</th><th>Pub. bloq.</th></tr></thead>
 <tbody><tr><td class="name">Inicial</td><td>5</td><td>1.098</td><td>1</td><td>0</td><td>40</td></tr>
 <tr><td class="name">Tras el ajuste</td><td>5</td><td>1.047</td><td>0</td><td>0</td><td>29</td></tr>
-<tr><td class="name">Verificación final</td><td>5</td><td>1.079</td><td>0</td><td>0</td><td>29</td></tr>
+<tr><td class="name">0.1.0</td><td>5</td><td>1.079</td><td>0</td><td>0</td><td>29</td></tr>
+<tr><td class="name">0.1.1</td><td>5</td><td>1.015</td><td>0</td><td>0</td><td>29</td></tr>
+<tr><td class="name">0.1.2</td><td>5</td><td>1.019</td><td>0</td><td>0</td><td>29</td></tr>
 </tbody></table></div>
-<p><a href="pruebas/youtube-inicial.json">Inicial</a> · <a href="pruebas/youtube-corregido.json">Tras el ajuste</a> · <a href="pruebas/youtube-final.json">Última serie</a></p></details>
+<p><a href="pruebas/youtube-inicial.json">Inicial</a> · <a href="pruebas/youtube-corregido.json">Tras el ajuste</a> · <a href="pruebas/youtube-final.json">0.1.0</a> · <a href="pruebas/youtube-011.json">0.1.1</a> · <a href="pruebas/youtube-012.json">0.1.2</a></p></details>
 </section>
 <section id="inicio">
 <div class="tag">03 · Arranque</div>
-<h2>261,25 ms de mediana tras la primera apertura</h2>
-<p>El primer arranque tras compilar tardó <strong>2.212,09 ms</strong>. De ese tiempo, 1.583,86 ms transcurrieron antes de entrar en la función principal. Las barras representan el tiempo desde el inicio del proceso hasta que la pantalla de inicio permite interactuar. La línea vertical marca 500 ms.</p>
-<div role="group" aria-label="Duración de cada apertura en milisegundos"><div class="run"><span>01</span><div class="track"><div class="fill slow" style="width:100.000%"></div><i style="left:22.60%"></i></div><b>2.212,1 ms</b></div><div class="run"><span>02</span><div class="track"><div class="fill " style="width:12.811%"></div><i style="left:22.60%"></i></div><b>283,4 ms</b></div><div class="run"><span>03</span><div class="track"><div class="fill " style="width:12.289%"></div><i style="left:22.60%"></i></div><b>271,9 ms</b></div><div class="run"><span>04</span><div class="track"><div class="fill " style="width:11.524%"></div><i style="left:22.60%"></i></div><b>254,9 ms</b></div><div class="run"><span>05</span><div class="track"><div class="fill " style="width:12.224%"></div><i style="left:22.60%"></i></div><b>270,4 ms</b></div><div class="run"><span>06</span><div class="track"><div class="fill " style="width:11.948%"></div><i style="left:22.60%"></i></div><b>264,3 ms</b></div><div class="run"><span>07</span><div class="track"><div class="fill " style="width:11.700%"></div><i style="left:22.60%"></i></div><b>258,8 ms</b></div><div class="run"><span>08</span><div class="track"><div class="fill " style="width:11.810%"></div><i style="left:22.60%"></i></div><b>261,2 ms</b></div><div class="run"><span>09</span><div class="track"><div class="fill " style="width:11.736%"></div><i style="left:22.60%"></i></div><b>259,6 ms</b></div><div class="run"><span>10</span><div class="track"><div class="fill " style="width:11.672%"></div><i style="left:22.60%"></i></div><b>258,2 ms</b></div></div>
+<h2>517,83 ms de mediana tras la primera apertura</h2>
+<p>El primer arranque tras compilar tardó <strong>1.824,22 ms</strong>. De ese tiempo, 1.024,27 ms transcurrieron antes de entrar en la función principal. Las barras representan el tiempo desde el inicio del proceso hasta que la pantalla de inicio permite interactuar. La línea vertical marca 500 ms.</p>
+<div role="group" aria-label="Duración de cada apertura en milisegundos"><div class="run"><span>01</span><div class="track"><div class="fill slow" style="width:100.000%"></div><i style="left:27.41%"></i></div><b>1.824,2 ms</b></div><div class="run"><span>02</span><div class="track"><div class="fill " style="width:23.702%"></div><i style="left:27.41%"></i></div><b>432,4 ms</b></div><div class="run"><span>03</span><div class="track"><div class="fill slow" style="width:28.386%"></div><i style="left:27.41%"></i></div><b>517,8 ms</b></div><div class="run"><span>04</span><div class="track"><div class="fill " style="width:24.754%"></div><i style="left:27.41%"></i></div><b>451,6 ms</b></div><div class="run"><span>05</span><div class="track"><div class="fill " style="width:21.880%"></div><i style="left:27.41%"></i></div><b>399,1 ms</b></div><div class="run"><span>06</span><div class="track"><div class="fill slow" style="width:30.247%"></div><i style="left:27.41%"></i></div><b>551,8 ms</b></div><div class="run"><span>07</span><div class="track"><div class="fill slow" style="width:29.891%"></div><i style="left:27.41%"></i></div><b>545,3 ms</b></div><div class="run"><span>08</span><div class="track"><div class="fill slow" style="width:31.311%"></div><i style="left:27.41%"></i></div><b>571,2 ms</b></div><div class="run"><span>09</span><div class="track"><div class="fill " style="width:25.351%"></div><i style="left:27.41%"></i></div><b>462,4 ms</b></div><div class="run"><span>10</span><div class="track"><div class="fill " style="width:24.954%"></div><i style="left:27.41%"></i></div><b>455,2 ms</b></div><div class="run"><span>11</span><div class="track"><div class="fill " style="width:26.128%"></div><i style="left:27.41%"></i></div><b>476,6 ms</b></div><div class="run"><span>12</span><div class="track"><div class="fill slow" style="width:28.202%"></div><i style="left:27.41%"></i></div><b>514,5 ms</b></div><div class="run"><span>13</span><div class="track"><div class="fill slow" style="width:35.160%"></div><i style="left:27.41%"></i></div><b>641,4 ms</b></div><div class="run"><span>14</span><div class="track"><div class="fill " style="width:27.341%"></div><i style="left:27.41%"></i></div><b>498,8 ms</b></div><div class="run"><span>15</span><div class="track"><div class="fill " style="width:26.887%"></div><i style="left:27.41%"></i></div><b>490,5 ms</b></div><div class="run"><span>16</span><div class="track"><div class="fill slow" style="width:40.003%"></div><i style="left:27.41%"></i></div><b>729,7 ms</b></div><div class="run"><span>17</span><div class="track"><div class="fill slow" style="width:28.408%"></div><i style="left:27.41%"></i></div><b>518,2 ms</b></div><div class="run"><span>18</span><div class="track"><div class="fill slow" style="width:30.474%"></div><i style="left:27.41%"></i></div><b>555,9 ms</b></div><div class="run"><span>19</span><div class="track"><div class="fill slow" style="width:29.811%"></div><i style="left:27.41%"></i></div><b>543,8 ms</b></div><div class="run"><span>20</span><div class="track"><div class="fill slow" style="width:46.507%"></div><i style="left:27.41%"></i></div><b>848,4 ms</b></div></div>
 <div class="hint"><strong>El tiempo varía con la carga del equipo.</strong>
-<p>Al probar el ejecutable recién extraído del ZIP durante una compilación, los tres arranques tardaron 1.647,42 ms, 580,63 ms y 352,49 ms. Una reapertura también superó los 500 ms. <a href="pruebas/inicio-descomprimido.json">Ver la serie adicional</a></p></div>
-<p class="meta">Cada apertura inicia un proceso distinto. La primera carga de una página web y la descarga de contenido no están incluidas. <a href="pruebas/inicio-publicado.json">Tiempos por etapa</a></p>
+<p>En una segunda prueba alternamos las dos versiones en este mismo equipo. En doce reaperturas por versión, la mediana pasó de 568,3 ms en 0.1.1 a 510,2 ms en 0.1.2. La compilación actual prepara el índice de filtrado mientras Windows construye la ventana.</p></div>
+<p class="meta">Cada apertura inicia un proceso distinto. La primera carga de una página web y la descarga de contenido no están incluidas. <a href="pruebas/inicio-012.json">Tiempos de Windows</a> · <a href="pruebas/inicio-preview-6.json">Mediciones de las otras plataformas</a></p>
 </section>
 <section id="metodo">
 <div class="tag">04 · Interpretación</div>

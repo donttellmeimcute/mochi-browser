@@ -1,10 +1,12 @@
 # Mochi para Android
 
+[Resultados de preview 6 y límites del filtro de Twitch](../../docs/ACTUALIZACION.md)
+
 El proyecto genera un APK para teléfonos ARM64 (`arm64-v8a`). Requiere Android 9 o posterior, un proveedor de Android System WebView actualizado y acceso a Internet para consultar sitios. La aplicación solicita únicamente el permiso `INTERNET`.
 
 ## Probar el APK
 
-Descarga [Mochi para Android](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0/Mochi-0.2.0-android-arm64.apk) desde la [versión de prueba](https://github.com/donttellmeimcute/mochi-browser/releases/tag/v0.2.0). Puedes comprobar la suma SHA-256 de la descarga antes de instalarla. Abre el APK desde Archivos y sigue las indicaciones del instalador del sistema.
+Descarga [Mochi para Android](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0-preview.6/Mochi-0.2.0-android-arm64.apk) desde la [versión de prueba](https://github.com/donttellmeimcute/mochi-browser/releases/tag/v0.2.0-preview.6). Puedes comprobar la suma SHA-256 de la descarga antes de instalarla. Abre el APK desde Archivos y sigue las indicaciones del instalador del sistema.
 
 El APK se publica fuera de Google Play. Es una compilación de prueba con una clave temporal. Esa clave no se guarda en el repositorio. Android solo permite actualizar sobre una versión anterior si la firma es compatible. Para cambiar a otra compilación firmada por separado puede ser necesario desinstalar la primera, lo que elimina los favoritos y los ajustes locales. [Información sobre la firma de aplicaciones](https://developer.android.com/studio/publish/app-signing).
 

@@ -1,0 +1,62 @@
+{
+  "checks": [
+    "media playing",
+    "unrelated host",
+    "site exception",
+    "hidden and chat only",
+    "regular text",
+    "display slot hidden while live continues",
+    "Spanish break covered and muted",
+    "timer retained",
+    "media still progressing",
+    "media and rates unchanged",
+    "second video available",
+    "unrelated video unchanged",
+    "native Twitch live picture enlarged",
+    "companion moving without audio",
+    "original videos and sources retained",
+    "frozen companion falls back to cover",
+    "recovered live picture",
+    "chat picture restored on live return",
+    "second picture break",
+    "inactive chat picture ignored",
+    "removed chat picture leaves countdown",
+    "remute during ad",
+    "consecutive break 1",
+    "no flash or audio between pod labels",
+    "consecutive break 2",
+    "consecutive break 3",
+    "countdown follows player",
+    "replacement muted",
+    "unmuted on return",
+    "element and position restored",
+    "no stale overlays",
+    "localized ad control",
+    "normal player control",
+    "playback resumed",
+    "English break",
+    "original muted preference retained",
+    "explicit player label",
+    "dialog accessible",
+    "cover after dialog",
+    "single-page navigation cleanup",
+    "normal video after navigation"
+  ],
+  "results": {
+    "webview2": {
+      "ok": true,
+      "framesDuringBreak": 5,
+      "elapsedDuringBreak": 416
+    },
+    "mac": {
+      "ok": true,
+      "framesDuringBreak": 6,
+      "elapsedDuringBreak": 425
+    },
+    "simulator": {
+      "ok": true,
+      "framesDuringBreak": 5,
+      "elapsedDuringBreak": 419
+    }
+  }
+}

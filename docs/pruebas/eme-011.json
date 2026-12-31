@@ -1,0 +1,17 @@
+{
+  "webview2": {
+    "api": true,
+    "hardware": "no ofrecido",
+    "standard": "compatible"
+  },
+  "mac": {
+    "api": true,
+    "hardware": "no ofrecido",
+    "standard": "no ofrecido"
+  },
+  "simulator": {
+    "api": true,
+    "hardware": "no ofrecido",
+    "standard": "no ofrecido"
+  }
+}

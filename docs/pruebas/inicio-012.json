@@ -1,0 +1,202 @@
+{
+  "version": "0.1.2",
+  "sha256": "30b902a2b353a2babbad8c30130937ecc9afd715699e04258411fa72d7f03658",
+  "results": [
+    {
+      "main": 1024.27,
+      "interactive": 1824.22
+    },
+    {
+      "main": 146.66,
+      "interactive": 432.37
+    },
+    {
+      "main": 146.82,
+      "interactive": 517.83
+    },
+    {
+      "main": 125.65,
+      "interactive": 451.56
+    },
+    {
+      "main": 102.66,
+      "interactive": 399.14
+    },
+    {
+      "main": 136.19,
+      "interactive": 551.77
+    },
+    {
+      "main": 156.06,
+      "interactive": 545.28
+    },
+    {
+      "main": 175.97,
+      "interactive": 571.19
+    },
+    {
+      "main": 147.92,
+      "interactive": 462.45
+    },
+    {
+      "main": 122.06,
+      "interactive": 455.21
+    },
+    {
+      "main": 132.83,
+      "interactive": 476.64
+    },
+    {
+      "main": 144.53,
+      "interactive": 514.47
+    },
+    {
+      "main": 216.74,
+      "interactive": 641.39
+    },
+    {
+      "main": 157.2,
+      "interactive": 498.76
+    },
+    {
+      "main": 152.34,
+      "interactive": 490.47
+    },
+    {
+      "main": 154.64,
+      "interactive": 729.74
+    },
+    {
+      "main": 106.31,
+      "interactive": 518.22
+    },
+    {
+      "main": 156.85,
+      "interactive": 555.91
+    },
+    {
+      "main": 140.66,
+      "interactive": 543.82
+    },
+    {
+      "main": 201.25,
+      "interactive": 848.39
+    }
+  ],
+  "comparison": {
+    "sha256": {
+      "Mochi-0.1.1": "ba706d95c93378c1c8ae66c92af522a62a82d2d9779ffbd1bd84c2b0c25a7453",
+      "Mochi-0.1.2": "30b902a2b353a2babbad8c30130937ecc9afd715699e04258411fa72d7f03658"
+    },
+    "trials": {
+      "Mochi-0.1.1": [
+        {
+          "main": 706.79,
+          "interactive": 1514.25
+        },
+        {
+          "main": 125.83,
+          "interactive": 698.42
+        },
+        {
+          "main": 123.22,
+          "interactive": 635.63
+        },
+        {
+          "main": 117.91,
+          "interactive": 541.44
+        },
+        {
+          "main": 105.91,
+          "interactive": 499.79
+        },
+        {
+          "main": 148.62,
+          "interactive": 545.51
+        },
+        {
+          "main": 127.5,
+          "interactive": 529.0
+        },
+        {
+          "main": 111.49,
+          "interactive": 511.07
+        },
+        {
+          "main": 146.08,
+          "interactive": 615.54
+        },
+        {
+          "main": 110.99,
+          "interactive": 591.14
+        },
+        {
+          "main": 107.14,
+          "interactive": 511.32
+        },
+        {
+          "main": 201.16,
+          "interactive": 910.22
+        },
+        {
+          "main": 140.9,
+          "interactive": 603.6
+        }
+      ],
+      "Mochi-0.1.2": [
+        {
+          "main": 250.53,
+          "interactive": 705.95
+        },
+        {
+          "main": 123.71,
+          "interactive": 565.04
+        },
+        {
+          "main": 163.86,
+          "interactive": 524.61
+        },
+        {
+          "main": 133.74,
+          "interactive": 477.04
+        },
+        {
+          "main": 121.12,
+          "interactive": 500.81
+        },
+        {
+          "main": 156.67,
+          "interactive": 445.58
+        },
+        {
+          "main": 163.56,
+          "interactive": 452.75
+        },
+        {
+          "main": 134.73,
+          "interactive": 519.6
+        },
+        {
+          "main": 190.53,
+          "interactive": 552.68
+        },
+        {
+          "main": 130.14,
+          "interactive": 479.6
+        },
+        {
+          "main": 158.41,
+          "interactive": 587.73
+        },
+        {
+          "main": 96.06,
+          "interactive": 482.21
+        },
+        {
+          "main": 177.28,
+          "interactive": 667.99
+        }
+      ]
+    }
+  }
+}

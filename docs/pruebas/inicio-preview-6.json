@@ -1,0 +1,247 @@
+{
+  "mac_arm64": {
+    "first_window_ms": 1598.2,
+    "median_restart_ms": 317.3,
+    "restart_windows_ms": [
+      458.6,
+      317.3,
+      268,
+      341,
+      318.5,
+      306.4,
+      293.2
+    ]
+  },
+  "mac_x64": {
+    "first_window_ms": 1672.1,
+    "median_restart_ms": 400.1,
+    "restart_windows_ms": [
+      375.7,
+      400.1,
+      440.9,
+      408.5,
+      346.8,
+      435,
+      341.6
+    ]
+  },
+  "ubuntu_amd64": {
+    "first_launch": {
+      "first_paint_ms": 195.1,
+      "rules_ready_ms": 3321.5
+    },
+    "restarts": [
+      {
+        "first_paint_ms": 200,
+        "rules_ready_ms": 210.6
+      },
+      {
+        "first_paint_ms": 197,
+        "rules_ready_ms": 205.7
+      },
+      {
+        "first_paint_ms": 203.6,
+        "rules_ready_ms": 214.5
+      },
+      {
+        "first_paint_ms": 202,
+        "rules_ready_ms": 210.5
+      },
+      {
+        "first_paint_ms": 200.8,
+        "rules_ready_ms": 209.4
+      },
+      {
+        "first_paint_ms": 203.2,
+        "rules_ready_ms": 214.5
+      },
+      {
+        "first_paint_ms": 203.2,
+        "rules_ready_ms": 212
+      }
+    ],
+    "median_restart_ms": {
+      "first_paint_ms": 202,
+      "rules_ready_ms": 210.6
+    }
+  },
+  "ubuntu_arm64": {
+    "first_launch": {
+      "first_paint_ms": 245.6,
+      "rules_ready_ms": 3610.9
+    },
+    "restarts": [
+      {
+        "first_paint_ms": 228.1,
+        "rules_ready_ms": 237.2
+      },
+      {
+        "first_paint_ms": 225.5,
+        "rules_ready_ms": 234.1
+      },
+      {
+        "first_paint_ms": 227.3,
+        "rules_ready_ms": 236.9
+      },
+      {
+        "first_paint_ms": 226.4,
+        "rules_ready_ms": 236.6
+      },
+      {
+        "first_paint_ms": 227.2,
+        "rules_ready_ms": 227.2
+      },
+      {
+        "first_paint_ms": 225,
+        "rules_ready_ms": 233.4
+      },
+      {
+        "first_paint_ms": 224.1,
+        "rules_ready_ms": 234.2
+      }
+    ],
+    "median_restart_ms": {
+      "first_paint_ms": 226.4,
+      "rules_ready_ms": 234.2
+    }
+  },
+  "android_api_35": [
+    {
+      "case": "install",
+      "launch_state": "COLD",
+      "total_ms": 3312,
+      "wait_ms": 3362
+    },
+    {
+      "case": "restart",
+      "launch_state": "COLD",
+      "total_ms": 2233,
+      "wait_ms": 2238
+    },
+    {
+      "case": "return",
+      "launch_state": "HOT",
+      "total_ms": 229,
+      "wait_ms": 230
+    },
+    {
+      "case": "return",
+      "launch_state": "HOT",
+      "total_ms": 193,
+      "wait_ms": 197
+    },
+    {
+      "case": "return",
+      "launch_state": "HOT",
+      "total_ms": 208,
+      "wait_ms": 209
+    },
+    {
+      "case": "restart",
+      "launch_state": "COLD",
+      "total_ms": 1275,
+      "wait_ms": 1280
+    },
+    {
+      "case": "restart",
+      "launch_state": "COLD",
+      "total_ms": 1255,
+      "wait_ms": 1257
+    }
+  ],
+  "android_api_34": [
+    {
+      "case": "install",
+      "launch_state": "COLD",
+      "total_ms": 2359,
+      "wait_ms": 2403
+    },
+    {
+      "case": "restart",
+      "launch_state": "COLD",
+      "total_ms": 1812,
+      "wait_ms": 1815
+    },
+    {
+      "case": "return",
+      "launch_state": "HOT",
+      "total_ms": 192,
+      "wait_ms": 203
+    },
+    {
+      "case": "return",
+      "launch_state": "HOT",
+      "total_ms": 109,
+      "wait_ms": 119
+    },
+    {
+      "case": "return",
+      "launch_state": "HOT",
+      "total_ms": 120,
+      "wait_ms": 133
+    },
+    {
+      "case": "restart",
+      "launch_state": "COLD",
+      "total_ms": 962,
+      "wait_ms": 967
+    },
+    {
+      "case": "restart",
+      "launch_state": "COLD",
+      "total_ms": 1007,
+      "wait_ms": 1009
+    }
+  ],
+  "android_api_30": [
+    {
+      "case": "install",
+      "launch_state": "COLD",
+      "total_ms": 1818,
+      "wait_ms": 1835
+    },
+    {
+      "case": "restart",
+      "launch_state": "COLD",
+      "total_ms": 941,
+      "wait_ms": 942
+    },
+    {
+      "case": "return",
+      "launch_state": "HOT",
+      "total_ms": 216,
+      "wait_ms": 219
+    },
+    {
+      "case": "return",
+      "launch_state": "HOT",
+      "total_ms": 216,
+      "wait_ms": 225
+    },
+    {
+      "case": "return",
+      "launch_state": "HOT",
+      "total_ms": 226,
+      "wait_ms": 239
+    },
+    {
+      "case": "restart",
+      "launch_state": "COLD",
+      "total_ms": 836,
+      "wait_ms": 838
+    },
+    {
+      "case": "restart",
+      "launch_state": "COLD",
+      "total_ms": 858,
+      "wait_ms": 860
+    }
+  ],
+  "ios_simulator_responsive_seconds": [
+    3.1231318330000004,
+    3.853378916,
+    3.0014358330000004,
+    3.644310625,
+    3.1388676670000004
+  ]
+}

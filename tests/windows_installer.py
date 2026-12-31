@@ -65,7 +65,7 @@ def inspect(path, expected):
         assert prop["UpgradeCode"] == upgrade and prop["ProductLanguage"] == "3082"
         assert not prop.get("ALLUSERS") and not prop.get("MSIINSTALLPERUSER")
         assert prop["ProductName"] == "Mochi Browser" and prop["ARPPRODUCTICON"] == "Mochi.ico"
-        assert "MOCHI_DESKTOP" not in prop and not prop.get("ARPNOREMOVE")
+        assert "MOCHI_DESKTOP" not in prop and not prop.get("ARPNOREMOVE") and not prop.get("ARPSYSTEMCOMPONENT")
         assert all(code == upgrade for code, in query(db, "Upgrade", "UpgradeCode"))
         cabs = query(db, "Media", "Cabinet")
         assert len(cabs) == 1 and cabs[0][0].startswith("#")
@@ -140,6 +140,15 @@ def verify_installed(home, expected):
     print("PASS installed files match the portable ZIP byte for byte")
 
 
+def installed_property(key):
+    # Windows Installer owns its registration. Its physical registry paths
+    # vary by context and need not include a conventional HKCU Uninstall key.
+    value = ct.create_unicode_buffer(1024)
+    length = ct.c_uint(len(value))
+    check(msi.MsiGetProductInfoW(product, key, value, ct.byref(length)))
+    return value.value
+
+
 def smoke(path, expected):
     # Real install/repair/upgrade/removal. Never run on the developer's profile.
     if (os.environ.get("GITHUB_ACTIONS") != "true" or
@@ -147,7 +156,6 @@ def smoke(path, expected):
             os.environ.get("RUNNER_OS") != "Windows"):
         raise SystemExit("Use a fresh, GitHub-hosted Windows runner for --install")
     from startup_release import measure
-    import winreg
     appdata = Path(os.environ["LOCALAPPDATA"])
     home, profile = appdata / "Mochi Browser", appdata / "MochiBlood"
     start = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Mochi Browser.lnk"
@@ -195,11 +203,10 @@ def smoke(path, expected):
         assert prefs.read_bytes() == sample
         # Keep the installer test marker out of the browser's first-run test.
         prefs.rename(profile/"preserved.json")
-        arp = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall" + "\\" + product
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, arp) as key:
-            assert winreg.QueryValueEx(key,"DisplayName")[0] == "Mochi Browser"
-            assert winreg.QueryValueEx(key,"DisplayVersion")[0] == VERSION
-        print("PASS start menu, opt-in desktop link, Installed Apps entry")
+        assert installed_property("InstalledProductName") == "Mochi Browser"
+        assert installed_property("VersionString") == VERSION
+        assert installed_property("AssignmentType") == "0"
+        print("PASS start menu, opt-in desktop link, per-user Windows Installer registration")
         print("PASS installed interactive home", measure(home/"Mochi.exe"))
         run_installer(work, "uninstall", "/x", product)
         assert not any(p.exists() for p in (start, desktop, home))

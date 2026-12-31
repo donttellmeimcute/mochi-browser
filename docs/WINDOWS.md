@@ -4,13 +4,23 @@ Navegador experimental para Windows x64 con interfaz rosa, núcleo en [Blood](ht
 
 ![Inicio de Mochi con ilustración de un conejo y accesos a sitios](inicio.png)
 
-[Ver resultados de Twitch, YouTube y arranque](resultados.html) · [Cómo se hicieron las pruebas](PRUEBAS.md)
+[Informe local de Twitch, YouTube y arranque](resultados.html) · [Resultados en GitHub](ACTUALIZACION.md) · [Cómo se hicieron las pruebas](PRUEBAS.md)
+
+## Instalar y actualizar
+
+1. Cierra Mochi. Descarga el [instalador para Windows x64](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0-preview.6/Mochi-0.1.2-windows-x64.msi) y [comprueba su suma SHA-256](PLATAFORMAS.md#comprobar-la-descarga). El paquete es de prueba y carece de firma de distribución. Windows puede indicar que el editor es desconocido.
+2. Abre el archivo `.msi`. El asistente comprueba que estén instalados .NET Framework 4.8 y [Microsoft Edge WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/). Si falta alguno, instálalo desde Microsoft y vuelve a abrir el MSI.
+3. Si quieres un acceso directo en el escritorio, marca la casilla. Pulsa **Instalar** y abre **Mochi Browser** desde el menú Inicio. La aplicación se instala para la cuenta actual en `%LOCALAPPDATA%\Mochi Browser`. El instalador no cambia el navegador predeterminado ni añade servicios o tareas de inicio.
+
+Las siguientes versiones del MSI reemplazan los archivos instalados. Si venías del ZIP, conserva tu carpeta portátil hasta comprobar la nueva instalación y usa el acceso del menú Inicio. Las dos ediciones comparten la carpeta de preferencias. Para reparar la instalación vuelve a abrir el mismo MSI. Para quitar la aplicación usa **Configuración de Windows → Aplicaciones → Aplicaciones instaladas → Mochi Browser → Desinstalar**. La desinstalación conserva la carpeta `%LOCALAPPDATA%\MochiBlood`, que incluye los favoritos, los ajustes y los archivos del motor.
+
+También puedes descargar el [ZIP portátil](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0-preview.6/Mochi-0.1.2-windows-x64.zip). Extrae la carpeta `Mochi` completa en una ubicación nueva, conserva los archivos juntos y ejecuta `Mochi.exe`. Evita descomprimir el ZIP encima de la aplicación instalada.
 
 ## Abrir el navegador
 
-1. Cierra la versión anterior. Extrae la carpeta `Mochi` completa del ZIP de Windows en una carpeta nueva. Conserva los archivos juntos. Las versiones usan la misma ubicación de preferencias.
-2. Ejecuta `Mochi.exe`. Requiere Windows x64, .NET Framework 4.8 y [WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/). La pantalla de inicio es local. WebView2 se inicia al abrir un sitio.
-3. Escribe una dirección o una búsqueda y pulsa Intro. Puedes elegir DuckDuckGo, Google o Brave Search en Ajustes. También puedes iniciar `Mochi.exe "https://www.twitch.tv/"`.
+La pantalla de inicio es local. WebView2 se inicia al abrir un sitio. Escribe una dirección o una búsqueda y pulsa Intro. Puedes elegir DuckDuckGo, Google o Brave Search en Ajustes. También puedes iniciar `Mochi.exe "https://www.twitch.tv/"`.
+
+Comprueba que al final de **Ajustes** se lea **Mochi 0.1.2**. Para Twitch activa **Bloquear anuncios** y **Filtrar en este sitio** en el escudo de la pestaña y recarga la página.
 
 En 0.1.2, Mochi prepara el índice del filtro mientras Windows crea la ventana. El núcleo de Blood procesa cada solicitud en el mismo hilo en el que se inició. La página de inicio espera a que el núcleo esté listo antes de abrir direcciones. Puedes medir el tiempo con [la prueba de arranque del ejecutable](../tests/startup_release.py).
 
@@ -52,11 +62,13 @@ En Ajustes puedes copiar una dirección sin parámetros de rastreo conocidos. Es
 Abre PowerShell 7 x64 en la raíz del código fuente. Usa Windows con .NET Framework 4.8, `curl.exe` y `tar.exe`. Python 3.11 o superior permite ejecutar las pruebas. La primera compilación descarga herramientas con versiones y SHA-256 fijados en `tools/bootstrap.ps1` y las extrae en `..\.tools`. Puedes elegir otra carpeta con `-ToolRoot`. Los datos para las pruebas locales vienen en el ZIP de fuentes.
 
 ```powershell
-.\tools\build.ps1 -Bootstrap -Check -BrowserTest
+.\tools\build.ps1 -Bootstrap -Check -BrowserTest -Package
 .\out\Mochi\Mochi.exe
 ```
 
 En el espacio de trabajo ya preparado puedes omitir `-Bootstrap`. El comando `-Check` compara las URL con los datos de `..\chromium` cuando existen y utiliza las copias incluidas si se compila por separado. `-BrowserTest` abre una versión de prueba con un servidor local y perfil independiente. Las pruebas con sitios públicos son voluntarias y requieren conexión. Consulta [las mediciones y los comandos](PRUEBAS.md).
+
+La opción `-Package` genera en `dist` el instalador MSI, la edición portátil, las fuentes y las sumas SHA-256. Usa [WiX 3.14.1](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm) desde el archivo verificado de la caché de herramientas. El empaquetador descarga el archivo si falta. En una copia ya compilada puedes usar `python tools/package.py` para volver a crear ambos formatos. Comprueba los paquetes sin instalar con `python tests/windows_installer.py`. El [flujo de Windows](../.github/workflows/windows.yml) reserva las pruebas de instalación, actualización, reparación y desinstalación para una máquina temporal de GitHub.
 
 Para medir diez aperturas del ejecutable publicado usa `python tests/startup_release.py --runs 10`. Para volver a generar el informe local con los registros incluidos y empaquetar los archivos usa `python tools/report.py`, `.\tools\desktop.ps1` y `python tools/package.py`.
 

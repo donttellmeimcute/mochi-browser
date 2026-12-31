@@ -1,12 +1,14 @@
 # Mochi para Mac y iPhone
 
+[Resultados de preview 6 y límites del filtro de Twitch](../../docs/ACTUALIZACION.md)
+
 El proyecto de Xcode usa el núcleo de Mochi en Blood y WebKit con un almacén web temporal. El target `MochiMac` es para macOS 15 o posterior. `MochiPhone` se compila para iPhone con iOS 17.4 o posterior y para el simulador ARM64.
 
 En Mac, AppKit muestra la primera pestaña vacía. Puedes escribir en la barra con ⌘L o usar el buscador y los accesos de inicio. Al abrir una página, otra pestaña o un panel, SwiftUI recibe la misma sesión y la conserva hasta el cierre. En iPhone toda la interfaz usa SwiftUI. En ambos sistemas, si escribes una dirección mientras se preparan los filtros, la página espera a que estén listos.
 
 ## Probar en Mac
 
-Para descargar la aplicación universal de prueba, el proyecto o la versión del simulador, abre [Mochi 0.2.0 en GitHub](https://github.com/donttellmeimcute/mochi-browser/releases/tag/v0.2.0). La aplicación universal del ZIP de macOS incluye código para Intel y Apple Silicon. Se firma localmente durante la compilación y carece de notarización de Apple. Si macOS impide abrirla, utiliza el proyecto de Xcode y tu propia firma. No es necesario reducir la seguridad del Mac.
+Para descargar la aplicación universal de prueba, el proyecto o la versión del simulador, abre [Mochi 0.2.0 preview 6 en GitHub](https://github.com/donttellmeimcute/mochi-browser/releases/tag/v0.2.0-preview.6). La aplicación universal del ZIP de macOS incluye código para Intel y Apple Silicon. Se firma localmente durante la compilación y carece de notarización de Apple. Si macOS impide abrirla, utiliza el proyecto de Xcode y tu propia firma. No es necesario reducir la seguridad del Mac.
 
 ## Proyecto precompilado
 

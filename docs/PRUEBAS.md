@@ -1,8 +1,24 @@
 # Protocolo de pruebas de Mochi
 
-**31 de diciembre de 2026, UTC.** Consulta el [informe de Windows](resultados.html), la [comparación en el simulador de iPhone](#vídeo-en-el-simulador-de-iphone) y los [registros de cada serie](pruebas/).
+**31 de diciembre de 2026, UTC.** Consulta el [informe de Windows 0.1.2 para abrir sin conexión](resultados.html), la [comparación en el simulador de iPhone](#vídeo-en-el-simulador-de-iphone) y los [registros de cada serie](pruebas/).
 
 En Windows x64 se usaron perfiles InPrivate de prueba, sin iniciar sesión, con el filtro estándar y la variación gráfica activos. Se silenció únicamente la pestaña de pruebas. Cada serie conservó el mismo proceso, controlador WebView2 y pestaña de principio a fin. Una serie nueva usa su propio perfil.
+
+## Revisión 0.1.2 para Windows
+
+La [serie actual](ACTUALIZACION.md#twitch) separa las señales reales del reproductor de los rótulos añadidos en pruebas. Los [datos de Twitch](pruebas/twitch-012.json) contienen la sesión de diez canales y las simulaciones posteriores. Los [datos de YouTube](pruebas/youtube-012.json) recogen los cinco vídeos reproducidos en una pestaña. Las [mediciones de inicio](pruebas/inicio-012.json) incluyen una serie de veinte aperturas y una comparación alternando los ejecutables.
+
+Para repetir las pruebas con sitios públicos usa una compilación de diagnóstico en un equipo con conexión. Cada ejecución guarda informes separados en la carpeta de compilación. Si quieres limitarte a observar la emisión, omite `--simulate-label`.
+
+```powershell
+.\tools\desktop.ps1 -QA -Out build/qa
+python tests/portable/windows_break.py build/qa/MochiQA.exe
+python tests/twitch.py --exe build/qa/MochiQA.exe --count 10 --seconds 60 --simulate-label
+python tests/youtube.py build/qa/MochiQA.exe
+python tests/startup_release.py --exe out/Mochi/Mochi.exe --runs 20
+```
+
+El comando de inicio requiere haber generado la [versión de distribución](WINDOWS.md). Los canales predeterminados pueden no estar emitiendo. El archivo de [pruebas portátiles](../tests/portable/README.md) explica cómo seleccionar canales. El resto de esta página conserva los ensayos anteriores.
 
 ## Twitch
 

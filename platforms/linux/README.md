@@ -1,13 +1,15 @@
 # Mochi para Linux
 
+[Resultados de preview 6 y límites del filtro de Twitch](../../docs/ACTUALIZACION.md)
+
 El cliente GTK 3 usa WebKitGTK 4.1 y el mismo núcleo de Blood que las demás plataformas. Los paquetes están compilados y probados en Ubuntu 24.04, tanto para Intel y AMD de 64 bits (`amd64`) como ARM de 64 bits (`arm64`).
 
 ## Instalar
 
-Descarga de [GitHub Releases](https://github.com/donttellmeimcute/mochi-browser/releases/tag/v0.2.0) el archivo .deb de tu arquitectura. Puedes comprobarla con `dpkg --print-architecture`. Abre una terminal en la carpeta de la descarga y ejecuta lo siguiente.
+Descarga de [GitHub Releases](https://github.com/donttellmeimcute/mochi-browser/releases/tag/v0.2.0-preview.6) el archivo .deb de tu arquitectura. Puedes comprobarla con `dpkg --print-architecture`. Abre una terminal en la carpeta de la descarga y ejecuta lo siguiente.
 
 ```bash
-sudo apt install "./mochi-browser_0.2.0_$(dpkg --print-architecture).deb"
+sudo apt install "./mochi-browser_0.2.0-2_$(dpkg --print-architecture).deb"
 mochi-browser
 ```
 
@@ -18,7 +20,7 @@ Si prefieres mantener el programa en tu carpeta personal, descarga el archivo .t
 ```bash
 sudo apt install python3 python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1 \
   gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
-tar xzf "Mochi-0.2.0-linux-$(dpkg --print-architecture).tar.gz"
+tar xzf "Mochi-0.2.0-2-linux-$(dpkg --print-architecture).tar.gz"
 ./Mochi/mochi-browser
 ```
 
