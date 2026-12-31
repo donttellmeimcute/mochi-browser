@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../.."
 root="$PWD"
 out="$root/dist"
 mkdir -p "$out"
-xcode=(xcodebuild -project platforms/apple/Mochi.xcodeproj -derivedDataPath "$root/build/Apple")
+xcode=(xcodebuild -quiet -project platforms/apple/Mochi.xcodeproj -derivedDataPath "$root/build/Apple")
 build="$root/build/Apple/Build/Products"
 release=0.2.0
 case "${1:?mac, simulator, device o project}" in
@@ -12,7 +12,7 @@ case "${1:?mac, simulator, device o project}" in
     "${xcode[@]}" -scheme MochiMac -configuration Release -destination 'generic/platform=macOS' \
       CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" build
     app="$build/Release/Mochi.app"
-    xcrun lipo -verify_arch x86_64 arm64 "$app/Contents/MacOS/Mochi"
+    xcrun lipo "$app/Contents/MacOS/Mochi" -verify_arch x86_64 arm64
     test -f "$app/Contents/Resources/MochiData/filters.json"
     test -f "$app/Contents/Frameworks/libmochi_core.dylib"
     codesign --force --sign - "$app/Contents/Frameworks/libmochi_core.dylib"
@@ -32,7 +32,7 @@ case "${1:?mac, simulator, device o project}" in
     "${xcode[@]}" -scheme MochiPhone -configuration Release -destination 'generic/platform=iOS' \
       CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO ARCHS=arm64 build
     app="$build/Release-iphoneos/Mochi.app"
-    xcrun lipo -verify_arch arm64 "$app/Mochi"
+    xcrun lipo "$app/Mochi" -verify_arch arm64
     test -s "$app/MochiData/filters.json"
     file "$app/Mochi"
     ;;

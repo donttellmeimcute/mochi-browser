@@ -16,7 +16,7 @@ lib="$generated/macos/libmochi_core.dylib"
 xcrun lipo -create build/native/macos-{arm64,x64}/libmochi_core.dylib -output "$lib"
 xcrun install_name_tool -id @rpath/libmochi_core.dylib "$lib"
 codesign --force --sign - "$lib"
-xcrun lipo -verify_arch x86_64 arm64 "$lib"
+xcrun lipo "$lib" -verify_arch x86_64 arm64
 python3 tools/portable_assets.py webkit "$generated/MochiData"
 cp platforms/common/icon.png "$generated/Icons.xcassets/AppIcon.appiconset/Icon.png"
 echo '{"info":{"version":1,"author":"xcode"}}' > "$generated/Icons.xcassets/Contents.json"
