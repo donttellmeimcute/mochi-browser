@@ -25,7 +25,8 @@ def timing(adb, hierarchy, out):
     records = []
 
     def full_time(package):
-        log = adb("logcat","-b","system","-d","-v","epoch","-s","ActivityTaskManager:I","ActivityManager:I")
+        # Android's ActivityMetricsLogger uses Log.i, which writes to main.
+        log = adb("logcat","-b","main","-b","system","-d","-v","epoch","-e","Fully drawn")
         return next((line for line in reversed(log.splitlines()) if "Fully drawn " + package + "/" in line), "")
 
     def run(index, mode):
