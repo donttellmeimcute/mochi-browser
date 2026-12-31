@@ -183,10 +183,19 @@ public final class BrowserActivity extends Activity {
         edit.setSaveEnabled(false);
         edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         edit.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        // Android 11 can drop the Enter key-up when TextView declines key-down.
+        // Consume the complete physical key sequence and handle IME actions separately.
+        edit.setOnKeyListener((v,code,key) -> {
+            if (code != KeyEvent.KEYCODE_ENTER && code != KeyEvent.KEYCODE_NUMPAD_ENTER) return false;
+            if (key.getAction() == KeyEvent.ACTION_UP && !key.isCanceled())
+                done.accept(edit.getText().toString());
+            return true;
+        });
         edit.setOnEditorActionListener((v,action,key) -> {
             if (action == EditorInfo.IME_ACTION_GO || action == EditorInfo.IME_ACTION_DONE
-                    || (key != null && key.getKeyCode() == KeyEvent.KEYCODE_ENTER && key.getAction() == KeyEvent.ACTION_UP)) {
-                done.accept(edit.getText().toString());
+                    || action == EditorInfo.IME_ACTION_SEARCH || action == EditorInfo.IME_NULL) {
+                if (key == null || key.getAction() == KeyEvent.ACTION_UP)
+                    done.accept(edit.getText().toString());
                 return true;
             }
             return false;
@@ -662,7 +671,9 @@ public final class BrowserActivity extends Activity {
                 break;
             case "note":
                 if (title.contains("WebView2")) {
-                    note("Núcleo Blood y Android System WebView. " + (profile == null
+                    note("Núcleo Blood y Android System WebView. " + (!profileReady
+                            ? "El motor web se prepara al abrir la primera página."
+                            : profile == null
                             ? "Esta versión de WebView puede conservar datos en disco. Se borran las cookies al iniciar."
                             : "Cada sesión usa un perfil distinto. Los perfiles antiguos se limpian en el siguiente proceso.")
                             + " Se guardan las preferencias y los favoritos.",false);

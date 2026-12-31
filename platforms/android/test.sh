@@ -9,6 +9,10 @@ if [[ -n "${GITHUB_ACTIONS:-}" && ! -w /dev/kvm ]]; then
 fi
 export ANDROID_AVD_HOME="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/mochi-avd.XXXXXXXX")"
 export ANDROID_SERIAL=emulator-5586
+if adb devices | grep -q "^$ANDROID_SERIAL[[:space:]]"; then
+    echo "El puerto reservado para la prueba ya está ocupado." >&2
+    exit 2
+fi
 mkdir -p build/captures
 sdkmanager "$image" "emulator" > build/system-images.log
 echo no | avdmanager create avd -n Mochi -k "$image" --device pixel_6
