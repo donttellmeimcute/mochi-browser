@@ -4,7 +4,7 @@ Los escenarios locales cargan dos orígenes de bucle local. `fixture.py` publica
 
 En Android, `/meter` crea de forma explícita una solicitud de script y otra de imagen. Se comprueba que el panel muestre un bloqueo de cada categoría. Al repetir una vez la solicitud del mismo anuncio, la prueba exige dos solicitudes publicitarias bloqueadas y una de seguimiento. Se repite el escenario tras dos recargas. El servidor cuenta cuántas peticiones llegaron y se exige que ninguna de las solicitudes del contador lo alcance. El HTML que referencia un recurso directamente puede dar lugar a más de un intento de WebView.
 
-La página `/player` solicita un MP4 de prueba mediante HTTP con soporte para rangos de bytes. Para pasar, el reloj del vídeo tiene que avanzar más de medio segundo, la dimensión decodificada debe ser 160 × 90 y el fotograma debe contener suficientes muestras rojas y verdes. También se verifica el estado del filtro. Esto comprueba el reproductor integrado y las reglas locales con un vídeo progresivo. No mide publicidad real ni comprueba HLS, DRM o la inserción de anuncios del servidor.
+En el escenario predeterminado la página `/player` solicita un MP4 de prueba mediante HTTP con soporte para rangos de bytes. Para pasar, el reloj del vídeo tiene que avanzar más de medio segundo, la dimensión decodificada debe ser 160 × 90 y el fotograma debe contener suficientes muestras rojas y verdes. También se verifica el estado del filtro. Esto comprueba el reproductor integrado y las reglas locales con un vídeo progresivo. No mide publicidad real ni comprueba HLS, DRM o la inserción de anuncios del servidor.
 
 El archivo `clip.mp4` es un patrón sintético sin sonido de dos segundos. Fue generado de cero con FFmpeg, sin archivos de entrada ni conexiones a servicios externos.
 
@@ -15,6 +15,8 @@ ffmpeg -f lavfi -i 'testsrc2=size=160x90:rate=12:duration=2' -an \
   -flags:v +bitexact -threads 1 tests/portable/clip.mp4
 ```
 
+## Pruebas de interfaz
+
 - En Apple, `platforms/apple/test.sh` abre una aplicación de depuración y ejecuta el escenario local. La variante de distribución no incluye `--local-test`. El [flujo de Mac Intel](../../.github/workflows/mac-intel.yml) reutiliza el ZIP universal para medir ocho aperturas del ejecutable y comprueba el proyecto con el cliente de depuración.
 - En el [flujo de iPhone](../../.github/workflows/iphone-test.yml), `platforms/apple/test-delivered.sh` compila el ejecutable de pruebas de XCTest, reemplaza la aplicación recién construida por la del ZIP del simulador y ejecuta las [pruebas de interfaz y arranque](ReleaseTests.swift) sobre esa copia. Las dos pruebas de descargas de Apple reciben el número de una ejecución correcta de `apple.yml` en la rama principal.
 - En Android, `platforms/android/test.sh` usa una máquina virtual de prueba. `android_ui.py` recorre la interfaz del APK firmado con accesibilidad y acciones de Android Debug Bridge.
@@ -22,3 +24,28 @@ ffmpeg -f lavfi -i 'testsrc2=size=160x90:rate=12:duration=2' -an \
 - En la [prueba de instalación de Linux](../../.github/workflows/linux-test.yml), el parámetro `source_run` indica la ejecución de `linux.yml` que empaquetó la aplicación. En las máquinas de prueba desechables se instala el paquete Debian, se comprueba el archivo de escritorio y se arranca el navegador desde una carpeta de trabajo distinta. Tras quitar el paquete, el mismo escenario abre la versión portátil desde una ruta con espacios y caracteres acentuados. [El lanzador de prueba](linux_launch.py) comprueba el título de la ventana y las peticiones al servidor local.
 
 Los flujos de GitHub se ejecutan manualmente. Las capturas muestran solo la interfaz y páginas sintéticas del escenario.
+
+## Directo HLS de prueba
+
+El [flujo de HLS](../../.github/workflows/live-test.yml) usa los archivos públicos de la versión 0.2.0 y comprueba su suma SHA-256 antes de ejecutar las pruebas. En Android instala el APK. En Linux extrae el paquete portátil. En Apple compila el cliente de depuración del ZIP de Xcode para poder controlar las páginas desde la aplicación.
+
+[El generador](live_stream.py) usa FFmpeg para repetir sin recodificar el MP4 local y dividirlo en 48 segmentos MPEG-TS de dos segundos. Desde que se pide la primera lista, el servidor ofrece los cinco segmentos de una ventana que avanza cada dos segundos. El número de secuencia aumenta y la lista no marca el final de la emisión. No se necesita una cuenta ni se contacta con un servicio de vídeo.
+
+[La página](live.html) controla el avance desde el primer instante de reproducción. Descarta la posición inicial en el directo y saltos de 1,25 segundos o más. Para que el caso pase deben cumplirse estas condiciones a la vez.
+
+- El reproductor avanza al menos 4,5 segundos y decodifica vídeo de 160 × 90. En una muestra reducida a 32 × 18 se detectan al menos ocho píxeles rojos y ocho verdes.
+- El servidor entrega al menos tres segmentos distintos y devuelve la lista con dos números de secuencia diferentes como mínimo.
+- El script normal se ejecuta y las solicitudes publicitaria y de seguimiento de la página de vídeo no llegan al servidor.
+
+Para repetirlo en una máquina de pruebas, parte de la instalación local descrita en la guía de tu plataforma y usa una carpeta nueva para los segmentos. Ejecuta los comandos desde la raíz del repositorio.
+
+```bash
+python3 tests/portable/test_live.py
+export MOCHI_STREAM_DIR="$(mktemp -d)"
+python3 tests/portable/live_stream.py
+python3 tests/portable/fixture.py
+```
+
+Abre `http://127.0.0.1:18756/player` en el navegador de prueba de esa máquina y pulsa **Reproducir prueba**. Comprueba el mensaje **Vídeo activo** y la línea `HLS` en el servidor. Termina con Ctrl+C. Para probar automáticamente la interfaz usa los comandos del flujo de GitHub en vez de iniciar el servidor manualmente.
+
+El escenario usa HLS nativo con un único nivel de calidad. Quedan fuera de la prueba los cambios de tasa de bits, DRM, publicidad insertada en los segmentos y el reproductor de Twitch.
