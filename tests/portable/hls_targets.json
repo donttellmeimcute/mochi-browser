@@ -1,0 +1,44 @@
+[
+  {
+    "target": "mac",
+    "runner": "macos-15",
+    "file": "Mochi-0.2.0-Xcode.zip",
+    "digest": "2c7498854739412317a3536750b131af2f4beebe474f86a546b56101f4e80b83"
+  },
+  {
+    "target": "simulator",
+    "runner": "macos-15",
+    "file": "Mochi-0.2.0-Xcode.zip",
+    "digest": "2c7498854739412317a3536750b131af2f4beebe474f86a546b56101f4e80b83"
+  },
+  {
+    "target": "android-30",
+    "runner": "ubuntu-24.04",
+    "file": "Mochi-0.2.0-android-arm64.apk",
+    "digest": "bb708d4e046f1ebcaaf83c5cb24f596ab6a4323c645c90e7ca8eaf6bbc7c4c29"
+  },
+  {
+    "target": "android-34",
+    "runner": "ubuntu-24.04",
+    "file": "Mochi-0.2.0-android-arm64.apk",
+    "digest": "bb708d4e046f1ebcaaf83c5cb24f596ab6a4323c645c90e7ca8eaf6bbc7c4c29"
+  },
+  {
+    "target": "android-35",
+    "runner": "ubuntu-24.04",
+    "file": "Mochi-0.2.0-android-arm64.apk",
+    "digest": "bb708d4e046f1ebcaaf83c5cb24f596ab6a4323c645c90e7ca8eaf6bbc7c4c29"
+  },
+  {
+    "target": "amd64",
+    "runner": "ubuntu-24.04",
+    "file": "Mochi-0.2.0-linux-amd64.tar.gz",
+    "digest": "901168c580a35c503982969ec4b7a1d4812fa6b6c40d92a07f378e381ec20b04"
+  },
+  {
+    "target": "arm64",
+    "runner": "ubuntu-24.04-arm",
+    "file": "Mochi-0.2.0-linux-arm64.tar.gz",
+    "digest": "b7338ec67cf2d68896f04a9d1790091b13d8e4d4f30c6862f43f9fd411e73083"
+  }
+]

@@ -37,12 +37,16 @@ def hierarchy():
         nodes = [node.attrib for node in tree.iter("node") if node.get("package")=="android"]
         # On a freshly booted VM, the launcher can still be starting. Only handle
         # the system's Pixel Launcher prompt, never an error from our application.
-        if launcher_waits < 3 and any("Pixel Launcher isn" in n.get("text","") for n in nodes):
+        disposable = (os.environ.get("MOCHI_DISPOSABLE_AVD")=="1" and
+                      os.environ.get("ANDROID_SERIAL")=="emulator-5582")
+        if disposable and launcher_waits < 4 and any(
+                n.get("text")=="Pixel Launcher isn't responding" for n in nodes):
+            choice = "Wait" if launcher_waits==0 else "Close app"
             for n in nodes:
-                if n.get("text")=="Wait":
+                if n.get("text")==choice:
                     x,y,w,h = [int(i) for i in re.findall(r"\d+",n["bounds"])]
                     launcher_waits += 1
-                    print("Waiting for Pixel Launcher to finish starting",flush=True)
+                    print("Disposable Pixel Launcher prompt",choice,flush=True)
                     adb("shell","input","tap",str((x+w)//2),str((y+h)//2))
                     time.sleep(3)
                     return ET.Element("waiting")

@@ -18,7 +18,7 @@ sdkmanager "$image" "emulator" > build/system-images.log
 echo no | avdmanager create avd -n Mochi -k "$image" --device pixel_6
 python3 tests/portable/fixture.py &
 server=$!
-emulator -avd Mochi -port 5582 -no-window -no-boot-anim -no-snapshot -no-audio \
+emulator -avd Mochi -port 5582 -memory 3072 -cores 4 -no-window -no-boot-anim -no-snapshot -no-audio \
     -camera-back none -camera-front none -gpu swiftshader_indirect -accel on \
     > build/emulator.log 2>&1 &
 pid=$!
@@ -48,4 +48,5 @@ adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 adb reverse tcp:18756 tcp:18756
 adb install dist/Mochi-0.2.0-android-arm64.apk
-python3 tests/portable/android_ui.py
+# Limit launcher recovery to this disposable virtual device.
+MOCHI_DISPOSABLE_AVD=1 python3 tests/portable/android_ui.py
