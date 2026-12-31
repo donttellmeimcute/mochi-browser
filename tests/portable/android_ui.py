@@ -201,3 +201,26 @@ for _ in range(2):
     launch("restart")
     find("reglas locales",part=True,tries=20)
 print("Android startup", json.dumps(timings))
+
+# Use opaque, synthetic pixels from a local page. Only the result label
+# leaves WebView. The current tab must honor the user's opt-out as well.
+provider = adb("shell", "dumpsys", "webviewupdate")
+version = re.search(r"Current WebView package .*?: \(([\w.]+), ([\d.]+)\)", provider)
+if version:
+    print("WebView", version[1], version[2], flush=True)
+tap("Buscar en Mochi")
+adb("shell","input","text","http://127.0.0.1:18756/graphics")
+tap("Ir")
+find("Canvas separado por origen", part=True, tries=15)
+snap("canvas")
+tap("Protección")
+tap("Variar la huella gráfica", widget="Switch")
+tap("Cerrar panel")
+find("Canvas sin variación", part=True, tries=12)
+snap("canvas-desactivado")
+tap("Protección")
+tap("Variar la huella gráfica", widget="Switch")
+tap("Cerrar panel")
+find("Canvas separado por origen", part=True, tries=15)
+counts(True)
+print("PASS Canvas: repeated pixels, crop, reload, different origins, opt-out and reactivation")

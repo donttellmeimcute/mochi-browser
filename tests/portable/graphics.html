@@ -31,6 +31,7 @@ function sample() {
   for (let y=0;y<30;y++) for (let j=0;j<32*4;j++) {
     if (crop[32*4*y+j] !== pixels[((y+7)*64+9)*4+j]) throw Error("recorte");
   }
+  if (changed === 0) return null;
   if (changed < 100 || changed > 1100) throw Error("variación");
   return pattern;
 }
@@ -47,7 +48,12 @@ function run() {
   if (location.origin !== primary || window.parent !== window) return;
   const value = sample();
   const key = "mochi-local-colour";
-  if (location.search !== "?reload") {
+  if (value === null) {
+    sessionStorage.setItem(key,"disabled");
+    done("Canvas sin variación");
+    return;
+  }
+  if (location.search !== "?reload" || sessionStorage.getItem(key) === "disabled") {
     sessionStorage.setItem(key,String(value));
     location.replace("/graphics?reload");
     return;
