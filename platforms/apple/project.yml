@@ -34,6 +34,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.donttellmeimcute.Mochi
         INFOPLIST_KEY_CFBundleIconFile: Mochi
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        LIBRARY_SEARCH_PATHS: '$(inherited) "$(PROJECT_DIR)/Generated/macos"'
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
         ENABLE_HARDENED_RUNTIME: YES
     dependencies:
@@ -63,7 +64,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: NO
         ARCHS: arm64
-        "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": "$(inherited) $(PROJECT_DIR)/Generated/iphoneos"
-        "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": "$(inherited) $(PROJECT_DIR)/Generated/iphonesimulator"
+        "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": '$(inherited) "$(PROJECT_DIR)/Generated/iphoneos"'
+        "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": '$(inherited) "$(PROJECT_DIR)/Generated/iphonesimulator"'
         OTHER_LDFLAGS: "$(inherited) -lmochi_core"
     scheme: {}
