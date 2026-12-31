@@ -38,6 +38,7 @@ final class Engine implements AutoCloseable {
     private final AssetManager assets;
     private final AtomicFile file;
     private long handle;
+    private boolean readerReady;
     private String privacy, video, placements;
     private JSONObject hosts;
     private volatile boolean closed;
@@ -49,7 +50,8 @@ final class Engine implements AutoCloseable {
     }
 
     private byte[] asset(String name) throws IOException {
-        try (InputStream in = assets.open(name); ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+        try (InputStream in = assets.open(name);
+             ByteArrayOutputStream bytes = new ByteArrayOutputStream(Math.min(in.available(), 8 * 1024 * 1024))) {
             byte[] buf = new byte[32768];
             for (int n; (n = in.read(buf)) != -1;) bytes.write(buf, 0, n);
             return bytes.toByteArray();
@@ -62,8 +64,7 @@ final class Engine implements AutoCloseable {
                 System.loadLibrary("mochi_core");
                 System.loadLibrary("mochi_android");
                 handle = invoke(1, 0, asset("suffixes.dat"), 0, 0);
-                if (handle == 0 || invoke(3, handle, asset("html_entity_names.csv"), 0, 0) != 2231)
-                    throw new IOException("HTML entities");
+                if (handle == 0) throw new IOException("Browser core");
                 for (String list : new String[]{"easylist", "easyprivacy", "mochi-ads", "mochi-privacy"}) {
                     int kind = list.contains("privacy") ? 2 : 1;
                     if (invoke(2, handle, asset(list + ".txt"), 0, kind) == 0)
@@ -149,6 +150,11 @@ final class Engine implements AutoCloseable {
         if (closed) return;
         serial.execute(() -> {
             try {
+                if (!readerReady) {
+                    if (invoke(3, handle, asset("html_entity_names.csv"), 0, 0) != 2231)
+                        throw new IOException("HTML entities");
+                    readerReady = true;
+                }
                 long n = invoke(8, handle, html.getBytes(UTF_8), 0, 0);
                 JSONArray result = new JSONArray(new String(readReply(handle, n), UTF_8));
                 ui.post(() -> { if (!closed) callback.accept(result); });

@@ -87,6 +87,27 @@ def snap(name):
     (OUT/(name+".png")).write_bytes(png)
 
 
+def exercise_find():
+    tap("Ajustes")
+    find("Herramientas")
+    try:
+        tap("Buscar en la página",tries=2)
+    except AssertionError:
+        # The settings sheet scrolls on smaller endpoints.
+        bounds = re.findall(r"(\d+)x(\d+)", adb("shell","wm","size"))[-1]
+        w, h = map(int,bounds)
+        adb("shell","input","swipe",str(w//2),str(h*3//4),str(w//2),str(h*2//5),"550")
+        tap("Buscar en la página")
+    find("Texto a buscar")
+    adb("shell","input","text","lectura")
+    adb("shell","input","keyevent","66")
+    find("lectura",widget="EditText")
+    tap("Siguiente")
+    tap("Anterior")
+    tap("Cerrar búsqueda")
+    find("Filtro activo",part=True)
+
+
 def launch(kind):
     output = adb("shell","am","start","-W","-n",HOME)
     print(kind,output,flush=True)
@@ -138,10 +159,17 @@ tap("Cerrar panel")
 find("Filtro activo", part=True)
 print("PASS per-site pause and restore")
 counts(True)
+exercise_find()
+exercise_find()
+print("PASS find controls opened, submitted and closed twice")
 tap("Lector")
 find("Prueba de lectura",part=True)
 snap("lectura")
 tap("Cerrar panel")
+tap("Lector")
+find("Prueba de lectura",part=True)
+tap("Cerrar panel")
+print("PASS first and repeated reader usage")
 tap("Pestañas")
 find("Filtro activo",part=True)
 snap("pestanas")

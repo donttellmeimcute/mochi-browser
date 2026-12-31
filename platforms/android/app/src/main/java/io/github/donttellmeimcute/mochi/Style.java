@@ -112,6 +112,15 @@ final class Style {
             setWillNotDraw(false);
             setBackgroundColor(MILK);
         }
+        @Override protected void onMeasure(int widthSpec, int heightSpec) {
+            // Size the one column before measurement, without requesting
+            // a second full layout from an onLayout callback.
+            if (getChildCount() == 1 && MeasureSpec.getMode(widthSpec) != MeasureSpec.UNSPECIFIED) {
+                int width = MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight();
+                if (width > 0) getChildAt(0).getLayoutParams().width = Math.min(width,dp(getContext(),446));
+            }
+            super.onMeasure(widthSpec,heightSpec);
+        }
         @Override protected void onDraw(Canvas canvas) {
             float w = getWidth(), h = getHeight(), unit = dp(getContext(), 17);
             ink.setColor(0x20fa81ac);

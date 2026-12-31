@@ -9,6 +9,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import portable_assets as assets
 
 
+class AndroidRules(unittest.TestCase):
+    def test_network_order_exceptions_and_attribution(self):
+        original = b"! Licence ##\r\n[Adblock Plus]\n||ads.tld^\n@@||allow.tld^\n||x.tld^$third-party\n"
+        visual = b"".join(b"site.test" + syntax + b"element\n" for syntax in
+                          (b"##", b"#@#", b"#?#", b"#$#", b"#%#", b"#@?#", b"#@$#"))
+        self.assertEqual(assets.android_network_list(visual + original), original)
+        self.assertEqual(assets.android_network_list(b"||ads.tld^\r\n\r\n#single"), b"||ads.tld^\r\n\r\n#single")
+
+
 class WebKitRules(unittest.TestCase):
     def test_names(self):
         self.assertIn("www.twitch.tv", assets.COSMETIC)
