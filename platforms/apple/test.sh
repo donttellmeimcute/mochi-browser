@@ -6,7 +6,7 @@ variant="${1:?mac o simulator}"
 products="$PWD/build/AppleQA/Build/Products"
 out="$PWD/build/captures/$variant"
 mkdir -p "$out"
-xcode=(xcodebuild -quiet -project "${MOCHI_TEST_PROJECT:-platforms/apple/Mochi.xcodeproj}" -derivedDataPath "$PWD/build/AppleQA" -configuration Debug CODE_SIGNING_ALLOWED=NO ARCHS=arm64)
+xcode=(xcodebuild -quiet -project "${MOCHI_TEST_PROJECT:-platforms/apple/Mochi.xcodeproj}" -derivedDataPath "$PWD/build/AppleQA" -configuration Debug CODE_SIGNING_ALLOWED=NO)
 python3 tests/portable/fixture.py &
 server=$!
 cleanup() {
@@ -16,7 +16,8 @@ cleanup() {
 }
 trap cleanup EXIT
 if [[ "$variant" == mac ]]; then
-    "${xcode[@]}" -scheme MochiMac -destination 'platform=macOS,arch=arm64' build
+    arch="$(uname -m)"
+    "${xcode[@]}" -scheme MochiMac -destination "platform=macOS,arch=$arch" "ARCHS=$arch" build
     app="$products/Debug/Mochi.app"
     codesign --force --sign - "$app/Contents/Frameworks/libmochi_core.dylib"
     codesign --force --sign - "$app"
@@ -25,7 +26,7 @@ if [[ "$variant" == mac ]]; then
     "$app/Contents/MacOS/Mochi" --local-test &
     mochi_pid=$!
 elif [[ "$variant" == simulator ]]; then
-    "${xcode[@]}" -scheme MochiPhone -destination 'generic/platform=iOS Simulator' build
+    "${xcode[@]}" -scheme MochiPhone -destination 'generic/platform=iOS Simulator' ARCHS=arm64 build
     app="$products/Debug-iphonesimulator/Mochi.app"
     codesign --force --sign - "$app"
     bundle=io.github.donttellmeimcute.MochiPhone

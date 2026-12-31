@@ -1,0 +1,56 @@
+name: Verificar una compilación universal en Mac Intel
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: Número de ejecución de apple.yml que produjo el ZIP
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 18
+    steps:
+      - name: Comprobar la procedencia del artefacto
+        env:
+          SOURCE_RUN: ${{ inputs.source_run }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" |
+            jq -e --arg repo "$GITHUB_REPOSITORY" '
+              .event == "workflow_dispatch" and .path == ".github/workflows/apple.yml"
+              and .head_branch == "main" and .head_repository.full_name == $repo
+              and .conclusion == "success"'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Apple
+          path: dist
+          run-id: ${{ inputs.source_run }}
+          github-token: ${{ github.token }}
+      - name: Extraer los ZIP y arrancar el mismo ejecutable en Intel
+        run: |
+          test "$(uname -m)" = x86_64
+          mkdir -p build/captures/mac
+          shasum -a 256 dist/*.zip
+          ditto -x -k dist/Mochi-0.2.0-macOS-universal.zip build/mac
+          codesign --verify --deep --strict build/mac/Mochi.app
+          xcrun swiftc -O tests/portable/mac_startup.swift -o build/measure
+          build/measure "$PWD/build/mac/Mochi.app/Contents/MacOS/Mochi" build/captures/mac/startup.json
+      - name: Probar Blood, la interfaz y WebKit en el proyecto descargado
+        run: |
+          ditto -x -k dist/Mochi-0.2.0-Xcode.zip "build/Mochi Intel"
+          export MOCHI_TEST_PROJECT="$PWD/build/Mochi Intel/Mochi.xcodeproj"
+          bash platforms/apple/test.sh mac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled()"
+        with:
+          name: pantallas-intel
+          path: build/captures/mac
+          if-no-files-found: warn
