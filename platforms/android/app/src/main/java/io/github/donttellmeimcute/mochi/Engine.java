@@ -16,6 +16,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.SecureRandom;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -43,6 +44,7 @@ final class Engine implements AutoCloseable {
     private JSONObject hosts;
     private volatile boolean closed;
     private final Set<Long> open = new HashSet<>();
+    private final HashMap<Long,DocumentStart> documents = new HashMap<>();
 
     Engine(Context context) {
         assets = context.getApplicationContext().getAssets();
@@ -115,22 +117,50 @@ final class Engine implements AutoCloseable {
         }
     }
 
+    private JSONObject dispatch(String command, String value, long id) throws JSONException {
+        JSONObject event = new JSONObject().put("cmd", command).put("value", value).put("id", id);
+        byte[] raw = event.toString().getBytes(UTF_8);
+        long n = invoke(5, handle, raw, 0, 0);
+        JSONObject reply = new JSONObject(new String(readReply(handle, n), UTF_8));
+        JSONObject state = reply.getJSONObject("state");
+        JSONArray tabs = state.getJSONArray("tabs");
+        open.clear();
+        for (int i = 0; i < tabs.length(); ++i) open.add(tabs.getJSONObject(i).getLong("id"));
+        if (!open.contains(state.getLong("active"))) throw new JSONException("Missing tab");
+        if (reply.getJSONObject("action").getBoolean("save")) {
+            try { save(state.getJSONObject("prefs")); }
+            catch (IOException e) { state.put("notice", "No se pudieron guardar las preferencias."); }
+        }
+        documents.keySet().retainAll(open);
+        return reply;
+    }
+
     JSONObject event(String command, String value, long id) {
         return call(() -> {
-            JSONObject event = new JSONObject().put("cmd", command).put("value", value).put("id", id);
-            byte[] raw = event.toString().getBytes(UTF_8);
-            long n = invoke(5, handle, raw, 0, 0);
-            JSONObject reply = new JSONObject(new String(readReply(handle, n), UTF_8));
-            JSONObject state = reply.getJSONObject("state");
-            JSONArray tabs = state.getJSONArray("tabs");
-            open.clear();
-            for (int i = 0; i < tabs.length(); ++i) open.add(tabs.getJSONObject(i).getLong("id"));
-            if (!open.contains(state.getLong("active"))) throw new JSONException("Missing tab");
-            if (reply.getJSONObject("action").getBoolean("save")) {
-                try { save(state.getJSONObject("prefs")); }
-                catch (IOException e) { state.put("notice", "No se pudieron guardar las preferencias."); }
+            String action = command;
+            if ("page-started".equals(command) && open.contains(id)) {
+                action = documents.computeIfAbsent(id, k -> new DocumentStart()).started(value);
+            }
+            JSONObject reply = dispatch(action, value, id);
+            JSONObject effect = reply.getJSONObject("action");
+            if ("load".equals(effect.optString("effect"))) {
+                long tab = effect.getLong("id");
+                documents.computeIfAbsent(tab, k -> new DocumentStart()).prepared(effect.getString("value"));
+            } else if ("start".equals(command) && open.contains(id)) {
+                documents.computeIfAbsent(id, k -> new DocumentStart()).prepared(value);
+            } else if ("finish".equals(command)) {
+                documents.remove(id);
             }
             return reply;
+        });
+    }
+
+    void document(long id, String url) {
+        if (closed || url.length() > 8192) return;
+        call(() -> {
+            if (open.contains(id) && invoke(6, 0, url.getBytes(UTF_8), 0, 0) != 0)
+                documents.computeIfAbsent(id, k -> new DocumentStart()).intercepted(url);
+            return null;
         });
     }
 
@@ -142,8 +172,13 @@ final class Engine implements AutoCloseable {
 
     int request(long id, String address, int context) {
         if (closed || address.length() > 32768) return 0;
-        return call(() -> open.contains(id)
-                ? (int)invoke(7, handle, address.getBytes(UTF_8), id, context) : 0);
+        return call(() -> {
+            if (!open.contains(id)) return 0;
+            DocumentStart doc = documents.get(id);
+            String early = doc == null ? null : doc.beforeResource();
+            if (early != null) dispatch("start", early, id);
+            return (int)invoke(7, handle, address.getBytes(UTF_8), id, context);
+        });
     }
 
     void article(String html, Consumer<JSONArray> callback) {

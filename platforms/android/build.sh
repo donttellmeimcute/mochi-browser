@@ -17,6 +17,10 @@ core="$PWD/build/native/android-arm64"
 work="$PWD/platforms/android/app/build/mochi"
 lib="$work/lib/arm64-v8a"
 mkdir -p "$lib" "$work/res/drawable-nodpi"
+mkdir -p build/tests/document-start
+javac --release 17 -d build/tests/document-start \
+    platforms/android/app/src/main/java/io/github/donttellmeimcute/mochi/DocumentStart.java tests/portable/DocumentStartTest.java
+java -cp build/tests/document-start io.github.donttellmeimcute.mochi.DocumentStartTest
 bash tools/native.sh android-arm64
 cp "$core/libmochi_core.so" "$lib/"
 "$bin/aarch64-linux-android28-clang" -std=c11 -Wall -Wextra -Werror -fPIC -shared -O2 \
