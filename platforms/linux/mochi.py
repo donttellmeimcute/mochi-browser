@@ -12,6 +12,7 @@ gi.require_version("WebKit2","4.1")
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, WebKit2 as WK
 from engine import Engine, DATA
 from filters import Filters
+from protected_media import MediaAccess, https_origin
 
 CSS = b"""
 window, #nav {background:#fff9fc; color:#60324a}
@@ -424,7 +425,8 @@ class Browser(Gtk.Window):
         if ident in self.views:
             return self.views[ident]
         manager = WK.UserContentManager()
-        web = WK.WebView(web_context=self.context,user_content_manager=manager)
+        web = WK.WebView(web_context=self.context,user_content_manager=manager,settings=WK.Settings.new())
+        web.media_access = MediaAccess(web.get_settings())
         self.views[ident] = web
         self.protect(ident)
         web.connect("load-changed",self.load,ident)
@@ -433,12 +435,52 @@ class Browser(Gtk.Window):
         web.connect("notify::estimated-load-progress",lambda *_:self.status() if not self.closing else None)
         web.connect("notify::uri",self.source,ident)
         web.connect("decide-policy",self.policy,ident)
-        web.connect("permission-request",lambda v,req:req.deny() or True)
+        web.connect("permission-request",self.permission,ident)
         web.connect("web-process-terminated",lambda v,reason:self.send("finish","El proceso de la página terminó.",ident))
         web.get_settings().set_javascript_can_open_windows_automatically(False)
         self.stack.add_named(web,"tab"+str(ident))
         web.show_all()
         return web
+
+    def permission(self, web, request, ident):
+        visible = (not self.closing and self.active==ident and self.views.get(ident) is web
+                   and not self.tab["home"] and not self.sheet["name"] and self.is_active()
+                   and self.stack.get_visible_child() is web and web.get_mapped())
+        if web.media_access.allows(WK, request, web.get_uri(), visible=visible):
+            request.allow()
+        else:
+            request.deny()
+        return True
+
+    def media_choice(self, web, origin, enable):
+        if (self.closing or self.views.get(self.active) is not web or self.tab["home"]
+                or self.sheet["name"]!="privacy" or web.is_loading()
+                or https_origin(web.get_uri())!=origin or https_origin(self.tab["address"])!=origin):
+            return
+        if enable:
+            if not web.media_access.choose(origin, web.get_uri()):
+                self.notify("Esta versión de WebKitGTK no permite activar el vídeo protegido.")
+                return
+        else:
+            web.media_access.reset()
+        self.send("panel")
+        self.send("reload")
+
+    def media_control(self):
+        web = self.views.get(self.active)
+        if not web or self.tab["home"] or web.is_loading():
+            return
+        origin = https_origin(web.get_uri())
+        if not origin or origin != https_origin(self.tab["address"]):
+            return
+        enabled = web.media_access.scope == origin
+        add(self.panel,label("Vídeo protegido · Widevine","heading"))
+        add(self.panel,label(
+            "El permiso abarca " + origin + " y sus reproductores integrados, incluso de otros sitios. "
+            "Podrían reconocer el dispositivo. El permiso termina al cambiar de origen o cerrar esta pestaña. "
+            "Requiere un módulo compatible en el sistema.","muted"))
+        add(self.panel,button("Desactivar y recargar" if enabled else "Permitir y recargar",
+                              lambda:self.media_choice(web,origin,not enabled)))
 
     def policy(self, web, decision, typ, ident):
         if typ not in (WK.PolicyDecisionType.NAVIGATION_ACTION, WK.PolicyDecisionType.NEW_WINDOW_ACTION):
@@ -457,6 +499,7 @@ class Browser(Gtk.Window):
 
     def source(self, web, spec, ident):
         uri = web.get_uri()
+        web.media_access.navigate(uri)
         if ident in self.views and self.core.allowed(uri):
             self.send("source",uri,ident)
 
@@ -464,6 +507,7 @@ class Browser(Gtk.Window):
         if ident not in self.views or self.closing:
             return
         uri = web.get_uri()
+        web.media_access.navigate(uri, start=event==WK.LoadEvent.STARTED, commit=event==WK.LoadEvent.COMMITTED)
         if event in (WK.LoadEvent.STARTED,WK.LoadEvent.REDIRECTED) and self.core.allowed(uri):
             self.protect(ident,uri)
             self.send("start" if event==WK.LoadEvent.STARTED else "source",uri,ident)
@@ -493,6 +537,7 @@ class Browser(Gtk.Window):
         elif effect=="close":
             self.pending.pop(ident,None)
             if self.views.pop(ident,None):
+                web.media_access.reset()
                 web.destroy()
         elif effect=="copy":
             Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(action["value"],-1)
@@ -506,6 +551,7 @@ class Browser(Gtk.Window):
                 return
             if effect=="load":
                 web = self.create_web(ident)
+                web.media_access.navigate(action["value"], start=True)
                 self.protect(ident,action["value"])
                 if self.active==ident and not self.tab["home"] and not self.sheet["name"]:
                     self.stack.set_visible_child(web)
@@ -648,6 +694,8 @@ class Browser(Gtk.Window):
                     add(self.panel,label(detail,"muted"))
             else:
                 add(self.panel,label(title+"  "+detail))
+        if name=="privacy":
+            self.media_control()
         self.panel.show_all()
 
 

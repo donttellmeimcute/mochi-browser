@@ -28,6 +28,12 @@ En otras distribuciones se puede compilar desde las fuentes con una versión com
 
 Con Ctrl+L puedes escribir una dirección. Ctrl+T y Ctrl+W abren y cierran pestañas. Ctrl+Mayús+T recupera una pestaña cerrada durante la sesión. Pulsa **Protección** para cambiar los filtros o pausar el filtrado del sitio actual.
 
+### Vídeo protegido opcional
+
+En la revisión `0.2.0-2`, abre una página HTTPS de confianza, espera a que termine de cargar y elige **Protección → Vídeo protegido → Permitir y recargar**. Si [WebKitGTK ofrece la API](https://webkitgtk.org/reference/webkit2gtk/stable/property.Settings.enable-encrypted-media.html) y admite un módulo Widevine instalado en el equipo, Mochi puede atender su [solicitud de permiso](https://webkitgtk.org/reference/webkit2gtk/stable/class.MediaKeySystemPermissionRequest.html). Las demás solicitudes de dispositivos y módulos se rechazan.
+
+La opción viene desactivada. Abarca la página y sus reproductores integrados, incluso de otros sitios, porque WebKitGTK 4.1 solo identifica el módulo en esta solicitud. El contenido protegido puede reconocer tu dispositivo. Puedes elegir **Desactivar y recargar**. El permiso se pierde al cerrar la pestaña o cambiar de origen, incluido un cambio de puerto o una redirección a otro dominio. Mochi no instala módulos propietarios. La disponibilidad del botón no certifica Widevine L1 ni la reproducción de un título.
+
 - El historial del navegador se conserva en la ventana actual. WebKitGTK usa un contexto web temporal.
 - Los favoritos, el buscador, las excepciones y los interruptores se guardan en `$XDG_CONFIG_HOME/mochi-browser/preferencias.json`. La ubicación habitual es `~/.config/mochi-browser/`.
 - Las listas locales se compilan en la primera apertura y se reutilizan desde `$XDG_CACHE_HOME/mochi-browser/rules/`, normalmente en `~/.cache/`. Puedes escribir una dirección mientras se preparan. La navegación espera a que terminen.

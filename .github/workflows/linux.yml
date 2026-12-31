@@ -34,6 +34,7 @@ jobs:
       - name: Generar recursos locales
         run: |
           python3 tests/portable/test_rules.py
+          python3 tests/portable/test_linux_media.py
           bash platforms/linux/stage.sh
       - name: Crear los paquetes y extraer el .deb para las pruebas
         run: |

@@ -9,7 +9,8 @@ import traceback
 import time
 
 sys.path.insert(0,str(Path(sys.argv[1]).resolve()))
-from mochi import Browser, Gtk, Gdk, GLib
+from mochi import Browser, Gtk, Gdk, GLib, WK
+from protected_media import MediaAccess
 
 
 class Fixture(Handler):
@@ -159,11 +160,34 @@ class Scenario:
         self.snap("pausa-twitch")
         assert web.get_title()=="Directo protegido", (web.get_title(),Fixture.visits[-8:])
         print("PASS Twitch simulated breaks, audio and video restored",flush=True)
+        # Exercise real GTK settings with a synthetic origin, then revoke it.
+        # No origin, certificate, module, key or license is installed.
+        other = WK.Settings.new()
+        policy = MediaAccess(other)
+        site = "https://video.example.org"
+        supports = policy.choose(site,site+"/v")
+        assert policy.scope == (site if supports else None)
+        assert not web.media_access.scope and not web.media_access.committed
+        policy.navigate(self.server)
+        assert not policy.scope
+        assert not web.media_access.choose(site,self.server)
+        print("PASS temporary media switch isolated, HTTP origin rejected",flush=True)
+        print("WebKitGTK EME setting",supports,"key system request",
+              hasattr(WK,"MediaKeySystemPermissionRequest"),"name getter",
+              hasattr(WK,"media_key_system_permission_get_name") or
+              hasattr(getattr(WK,"MediaKeySystemPermissionRequest",None),"get_name"),flush=True)
+        # For the loopback EME capability probe, expose the API if compiled in.
+        # The app still denies CDM access for HTTP. The real permission handler
+        # remains installed and the probe refuses identifiers and persistence.
+        if supports:
+            web.get_settings().set_enable_encrypted_media(True)
         app.send("go",self.server.replace("/page","/eme"))
         web = app.views[app.active]
         while app.tab["loading"] or web.get_title()!="EME completado": yield
         for _ in range(3): yield
         self.snap("eme")
+        assert not web.media_access.scope
+        web.media_access.reset()
         print("PASS WebKitGTK EME capabilities queried without keys or licenses")
 
 

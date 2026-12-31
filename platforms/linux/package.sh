@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 src="$PWD/build/mochi-linux"
 out="$PWD/dist"
-version=0.2.0-1
+version=0.2.0-2
 architecture="$(dpkg --print-architecture)"
 mkdir -p "$out"
 stage="$(mktemp -d "$PWD/build/linux-package.XXXXXX")"
@@ -11,7 +11,7 @@ prefix="$stage/usr"
 mkdir -p "$prefix/bin" "$prefix/lib/mochi-browser" "$prefix/share/applications" \
          "$prefix/share/icons/hicolor/512x512/apps" "$stage/DEBIAN"
 # Include only the runtime files, never a user profile or a bytecode cache.
-cp "$src"/{engine.py,filters.py,mochi.py,libmochi_core.so} "$prefix/lib/mochi-browser/"
+cp "$src"/{engine.py,filters.py,mochi.py,protected_media.py,libmochi_core.so} "$prefix/lib/mochi-browser/"
 cp -R "$src/resources" "$prefix/lib/mochi-browser/"
 cat > "$prefix/bin/mochi-browser" <<'SH'
 #!/bin/sh
