@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.png -text
+assets/lists/** -text
+assets/html_entity_names.csv -text
+tests/fixtures/** -text
+licenses/** -text

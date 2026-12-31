@@ -1,0 +1,121 @@
+// Copyright The Chromium Authors. BSD license in LICENSE.
+// Component replacement for the DOM URL interface. Ported from Blink's
+// platform/weborigin/kurl.cc and url/url_canon*.cc. Invalid setters are no-ops.
+namespace chromium_blood.url
+
+priv fn special_scheme(s: str) -> bool { s == "file" || default_port(s) != "" }
+
+priv fn change_scheme(mut u: Url, raw: str) {
+    let next = scheme_of("$raw:")
+    if next == "" || special_scheme(next) != special_scheme(u.scheme) { return }
+    if next == "file" && (u.credentials() || u.port != "") { return }
+    if u.scheme == "file" && u.hostname == "" { return }
+    u.scheme = move next
+    if u.port == default_port(u.scheme) { u.port = "" }
+}
+
+// The host and port are replaced independently. A bad or missing port
+// preserves the current port even when the host itself was valid.
+priv fn change_port(mut u: Url, raw: str) {
+    let end = for i in 0..raw.len() { if !digit(raw.byte(i)) { break i } } else { raw.len() }
+    if end == 0 { return }
+    let val = number(raw[0..end], 0, 10, 65535) ?? 65536u64
+    if val > 65535 { return }
+    let next = "$val"
+    u.port = if next == default_port(u.scheme) { "" } else { move next }
+}
+
+priv fn change_host(mut u: Url, raw: str, allow_port: bool) {
+    if u.opaque { return }
+    let special = special_scheme(u.scheme)
+    let end = for i in 0..raw.len() {
+        let c = raw.byte(i)
+        if c == '/' || c == '?' || c == '#' || (special && c == '\\') { break i }
+    } else { raw.len() }
+    let text = raw[0..end].clone()
+    let start = if text.starts_with("[") { (text.find("]") ?? end) + 1 } else { 0u64 }
+    if start > end { return }
+    let colon = text.find_from(":", start) ?? end
+    if colon < end && (!allow_port || u.scheme == "file" || colon == 0) { return }
+    if colon == 0 && (default_port(u.scheme) != "" || u.credentials() || u.port != "") { return }
+    let host = if colon == 0 { "" } else { canon_host(text[0..colon].clone(), special) ?? "" }
+    if host == "" && colon != 0 { return }
+    u.authority = true
+    u.hostname = if u.scheme == "file" && host == "localhost" { "" } else { move host }
+    if colon < end { change_port(mut u, text[colon+1..end]) }
+}
+
+priv fn replace_component(mut u: Url, field: str, value: str) {
+    let restricted = u.scheme == "file" || u.hostname == "" || u.opaque
+    if field == "username" || field == "password" {
+        if restricted { return }
+        if field == "username" { u.username = escape(value, .User) }
+        else { u.password = escape(value, .User) }
+        return
+    }
+    let raw = value.replace("\t", "").replace("\r", "").replace("\n", "")
+    if field == "protocol" {
+        change_scheme(mut u, raw)
+    } else if field == "host" || field == "hostname" {
+        change_host(mut u, raw, field == "host")
+    } else if field == "port" && !restricted {
+        if value == "" { u.port = "" }
+        else { change_port(mut u, raw) }
+    } else if field == "pathname" && !u.opaque {
+        let special = special_scheme(u.scheme)
+        let path = if special { raw.replace("\\", "/") } else { move raw }
+        u.path = if path == "" && (special || !u.authority) { "/" }
+            else { canon_path(path, u.scheme == "file") }
+    } else if field == "search" {
+        if value == "" { u.query = ""; return }
+        let from = if value.starts_with("?") { 1u64 } else { 0u64 }
+        let context = if special_scheme(u.scheme) { Piece.SpecialQuery } else { Piece.Query }
+        let data = escape(raw[from..raw.len()], context)
+        u.query = "?$data"
+    } else if field == "hash" {
+        if value == "" { u.fragment = ""; return }
+        let from = if value.starts_with("#") { 1u64 } else { 0u64 }
+        let data = escape(raw[from..raw.len()], .Fragment)
+        u.fragment = "#$data"
+    }
+}
+
+pub fn Url.set_component(mut u: Url, field: str, value: str) {
+    if value.len() > MAX_URL { return }
+    if field == "href" {
+        let replacement = parse(value) ?? Url {}
+        if replacement.scheme != "" { u = move replacement }
+        return
+    }
+    let next = u.clone()
+    replace_component(mut next, field, value)
+    if next.spec().len() <= MAX_URL { u = move next }
+}
+
+test "host and port setters preserve valid independent components" {
+    let u = parse("https://a.test:8080/old")?
+    u.set_component("host", "[::1]:70000")
+    assert u.spec() == "https://[::1]:8080/old"
+    u.set_component("hostname", "b.test:3000")
+    assert u.hostname == "[::1]"
+    u.set_component("port", "443ignored")
+    assert u.port == ""
+    u.set_component("host", "c.test:8989")
+    assert u.host() == "c.test:8989"
+    u.set_component("protocol", "file")
+    assert u.scheme == "https"
+}
+
+test "URL component setters preserve separators, credentials and opaque paths" {
+    let u = parse("https://example.com/")?
+    u.set_component("username", "a:b")
+    u.set_component("password", "x\ny")
+    u.set_component("pathname", "../a?b")
+    u.set_component("search", "?q='")
+    u.set_component("hash", "##x")
+    assert u.spec() == "https://a%3Ab:x%0Ay@example.com/a%3Fb?q=%27##x"
+    let opaque = parse("mailto:a@test")?
+    opaque.set_component("host", "new.test")
+    opaque.set_component("pathname", "hello")
+    assert opaque.spec() == "mailto:a@test"
+}

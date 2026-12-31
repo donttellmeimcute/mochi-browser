@@ -1,0 +1,51 @@
+name: Verificar bibliotecas Blood
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: Núcleo en ${{ matrix.host }}
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 25
+    env:
+      MOCHI_TOOL_CACHE: ${{ github.workspace }}/../mochi-tools
+      BLOOD_CPU: generic
+      BLOOD_JOBS: '3'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar herramientas locales
+        run: |
+          compiler=$(bash tools/install-blood.sh)
+          echo "$compiler" >> "$GITHUB_PATH"
+          clang --version
+      - name: Comprobar paquete
+        run: |
+          blood check --all-errors
+          blood test --engine vm
+          blood test --engine native
+      - name: Linux
+        if: runner.os == 'Linux'
+        run: |
+          bash tools/native.sh linux-x64
+          python3 tests/core_api.py --dll build/native/linux-x64/libmochi_core.so
+      - name: Android
+        if: runner.os == 'Linux' && !cancelled()
+        run: bash tools/native.sh android-arm64
+      - name: macOS
+        if: runner.os == 'macOS'
+        run: |
+          bash tools/native.sh macos-arm64
+          python3 tests/core_api.py --dll build/native/macos-arm64/libmochi_core.dylib
+          bash tools/native.sh macos-x64
+      - name: iOS
+        if: runner.os == 'macOS' && !cancelled()
+        run: |
+          bash tools/native.sh ios-arm64
+          bash tools/native.sh ios-sim-arm64

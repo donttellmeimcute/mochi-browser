@@ -1,0 +1,161 @@
+// Copyright The Chromium Authors. BSD license in LICENSE.
+// net/base/url_search_params and Blink core/url/url_search_params.
+// Parse into an ordered multimap. Keep the original spelling for link sharing,
+// as normal form serialization can change spaces, tildes and percent escapes.
+namespace chromium_blood.url
+
+@derive(std.Json, std.Eq)
+pub struct Pair { name: str, value: str }
+pub struct SearchParams { pairs: Vec<Pair> }
+
+priv fn form_decode(raw: str) -> str {
+    let bytes = decode_bytes(raw, true)
+    std.text.from_utf8_lossy(bytes.view_of())
+}
+
+pub fn SearchParams.parse(input: str) -> SearchParams {
+    let result = SearchParams { pairs: Vec.new<Pair>() }
+    let skip = if input.starts_with("?") { 1u64 } else { 0u64 }
+    for field in input[skip..input.len()].clone().split("&") {
+        if field.is_empty() { continue }
+        let split = field.find("=") ?? field.len()
+        let name = form_decode(field[0..split])
+        let value = if split == field.len() { "" } else { form_decode(field[split+1..field.len()]) }
+        result.pairs.push(Pair { name, value })
+    }
+    move result
+}
+
+pub fn SearchParams.append(mut p: SearchParams, name: str, value: str) {
+    p.pairs.push(Pair { name: name.clone(), value: value.clone() })
+}
+
+pub fn SearchParams.get_first(p: SearchParams, name: str) -> str fails { std.NotFound } {
+    for item in p.pairs { if item.name == name { return item.value.clone() } }
+    fail std.NotFound {}
+}
+
+pub fn SearchParams.all(p: SearchParams, name: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    for item in p.pairs { if item.name == name { out.push(item.value.clone()) } }
+    move out
+}
+
+pub fn SearchParams.has(p: SearchParams, name: str) -> bool {
+    for item in p.pairs { if item.name == name { return true } }
+    false
+}
+
+pub fn SearchParams.remove(mut p: SearchParams, name: str) {
+    let out = Vec.with_capacity<Pair>(p.pairs.len())
+    for item in p.pairs { if item.name != name { out.push(item.clone()) } }
+    p.pairs = move out
+}
+
+pub fn SearchParams.set(mut p: SearchParams, name: str, value: str) {
+    let out = Vec.with_capacity<Pair>(p.pairs.len())
+    let seen = false
+    for item in p.pairs {
+        if item.name != name { out.push(item.clone()); continue }
+        if !seen {
+            out.push(Pair { name: name.clone(), value: value.clone() })
+            seen = true
+        }
+    }
+    p.pairs = move out
+    if !seen { p.append(name, value) }
+}
+
+// UTF-16 sorts supplementary characters after U+D7FF but before U+E000.
+// For valid UTF-8, changing the rank of just these lead bytes gives the
+// same comparison without constructing two temporary UTF-16 buffers.
+priv fn unit_rank(b: u8) -> u64 {
+    if b == 0xee || b == 0xef { return b.to_u64()+8 }
+    b.to_u64()
+}
+
+priv fn compare_keys(a: str, b: str) -> std.Ordering {
+    for i in 0..std.num.min(a.len(), b.len()) {
+        if a.byte(i) != b.byte(i) { return unit_rank(a.byte(i)).cmp(unit_rank(b.byte(i))) }
+    }
+    a.len().cmp(b.len())
+}
+
+pub fn SearchParams.sort(mut p: SearchParams) {
+    p.pairs.sort_by({ a, b => compare_keys(a.name, b.name) })
+}
+
+pub fn SearchParams.serialize(p: SearchParams) -> str {
+    let out = ""
+    for i in 0..p.pairs.len() {
+        if i != 0 { out.push("&") }
+        out.push(escape(p.pairs[i].name, .Form))
+        out.push("=")
+        out.push(escape(p.pairs[i].value, .Form))
+    }
+    move out
+}
+
+priv fn tracking_name(name: str, video: bool) -> bool {
+    name == "utm_source" || name == "utm_medium" || name == "utm_campaign"
+        || name == "utm_term" || name == "utm_content" || name == "utm_id"
+        || name == "utm_source_platform" || name == "utm_creative_format"
+        || name == "utm_marketing_tactic" || name == "gclid" || name == "dclid"
+        || name == "fbclid" || name == "msclkid" || name == "ttclid"
+        || name == "twclid" || name == "mc_eid" || name == "mc_cid"
+        || name == "igshid" || name == "gbraid" || name == "wbraid" || (video && name == "si")
+}
+
+priv fn sensitive(name: str) -> bool {
+    name == "signature" || name == "sig" || name == "x-amz-signature"
+        || name == "x-goog-signature" || name == "token" || name == "code"
+        || name == "access_token" || name == "id_token" || name == "samlrequest"
+        || name == "samlresponse"
+}
+
+// Opt-in: produce a copy for the user. Never rewrite live requests, manifests,
+// forms or the current tab. Decline links containing known signatures/tokens.
+pub fn share_link(input: str) -> str {
+    let u = parse(input) ?? Url {}
+    if !u.is_web() || u.credentials() { return "" }
+    if u.query.len() < 2 { return u.spec() }
+    let video = u.hostname == "youtube.com" || u.hostname == "www.youtube.com"
+            || u.hostname == "m.youtube.com" || u.hostname == "youtu.be"
+    let remaining = Vec.new<str>()
+    for field in u.query[1..u.query.len()].clone().split("&") {
+        let eq = field.find("=") ?? field.len()
+        let name = std.text.ascii_lower_str(form_decode(field[0..eq]))
+        if sensitive(name) { return "" }
+        if !tracking_name(name, video) { remaining.push(field.clone()) }
+    }
+    let query = std.text.join(remaining, "&")
+    u.query = if query == "" { "" } else { "?$query" }
+    u.spec()
+}
+
+test "ordered form values preserve blanks, repeats and Unicode" {
+    let p = SearchParams.parse("?a=x+y&%61=z+&flag&=x&&b=1=2")
+    assert p.pairs.len() == 5 && p.all("a").len() == 2
+    assert p.get_first("a")? == "x y"
+    assert p.has("flag") && p.get_first("flag")? == ""
+    assert !p.has("missing")
+    p.set("a", "n~+ ")
+    p.remove("flag")
+    p.append("あ", "🍓")
+    assert p.serialize() == "a=n%7E%2B+&=x&b=1%3D2&%E3%81%82=%F0%9F%8D%93"
+}
+
+test "standard stable UTF-16 key order and replacement of malformed data" {
+    let p = SearchParams.parse("\u{e000}=0&🍓=1&🍓=2&A=%FF&%C3%B1=%")
+    p.sort()
+    assert p.serialize() == "A=%EF%BF%BD&%C3%B1=%25&%F0%9F%8D%93=1&%F0%9F%8D%93=2&%EE%80%80=0"
+}
+
+test "clean sharing keeps original spellings, required video parameters and fragment" {
+    assert share_link("https://youtu.be/demo?t=3&si=abc#t=2") == "https://youtu.be/demo?t=3#t=2"
+    assert share_link("https://example.com/?%75tm_source=a&x=%2b+%20&x=2&si=a#q")
+        == "https://example.com/?x=%2b+%20&x=2&si=a#q"
+    assert share_link("https://example.com/?FBCLID=a") == "https://example.com/"
+    assert share_link("https://test.example/?utm_medium=a&X-Amz-Signature=b") == ""
+    assert share_link("https://test.example/?code=a") == ""
+}

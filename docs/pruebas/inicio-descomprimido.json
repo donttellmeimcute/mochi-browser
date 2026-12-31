@@ -1,0 +1,18 @@
+{
+  "dateUTC": "2026-12-31T04:37:16+00:00",
+  "profile": "Mochi.exe / extracted ZIP / during concurrent source build / ms",
+  "results": [
+    {
+      "main": 593.3,
+      "interactive": 1647.42
+    },
+    {
+      "main": 68.51,
+      "interactive": 580.63
+    },
+    {
+      "main": 67.01,
+      "interactive": 352.49
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+// First-party site selection is by DNS label, never by a path or URL substring.
+// Standalone ad resources can be filtered. Do not reject the player, HLS,
+// DASH, signed media URLs, subtitles, live chat or consent responses.
+namespace chromium_blood.filter
+
+pub fn video_service(page: str) -> str {
+    if chromium_blood.net.subdomain(page, "youtube.com")
+       || chromium_blood.net.subdomain(page, "youtube-nocookie.com") { return "youtube" }
+    if chromium_blood.net.subdomain(page, "twitch.tv") { return "twitch" }
+    ""
+}
+
+priv fn separate_ad(service: str, host: str, path: str) -> bool {
+    if service == "youtube" && video_service(host) == "youtube" {
+        return path.starts_with("/pagead/") || path == "/youtubei/v1/player/ad_break" || path == "/get_midroll_info"
+    }
+    service == "twitch" && chromium_blood.net.subdomain(host, "ads.twitch.tv")
+}
+
+priv fn player_resource(service: str, host: str, path: str) -> bool {
+    if service == "youtube" {
+        if chromium_blood.net.subdomain(host, "googlevideo.com") {
+            return path == "/videoplayback" || path.starts_with("/videoplayback/")
+                || path.starts_with("/api/manifest/") || path.starts_with("/initplayback")
+        }
+        if video_service(host) != "youtube" && host != "youtubei.googleapis.com" { return false }
+        return path == "/watch" || path == "/youtubei/v1/player" || path == "/youtubei/v1/next"
+            || path.starts_with("/s/player/") || path.starts_with("/api/timedtext")
+            || path.starts_with("/youtubei/v1/live_chat/") || path.starts_with("/embed/")
+    }
+    if service == "twitch" {
+        return (host == "gql.twitch.tv" && (path == "/gql" || path == "/gql/"))
+            || chromium_blood.net.subdomain(host, "ttvnw.net")
+            || chromium_blood.net.subdomain(host, "live-video.net")
+            || host == "irc-ws.chat.twitch.tv" || host == "pubsub-edge.twitch.tv"
+            || host == "player.twitch.tv" || host == "player.twitchcdn.net"
+    }
+    false
+}
+
+test "compatible mode skips first party resources but keeps explicit separate ad endpoints" {
+    let psl = chromium_blood.net.Suffixes.parse("com\ntv\nnet")
+    let idx = Index.new()
+    let _ = idx.load("/ads/widget.js\n||youtube.com/pagead/\n||edge.ads.twitch.tv^", ADS)
+    let standard = COMPATIBLE | ADS | TRACKERS
+    assert idx.decide(psl, "a.com", "https://static.a.com/ads/widget.js", 6, standard) == 0
+    assert idx.decide(psl, "a.com", "https://static.a.com/ads/widget.js", 6, ADS) == ADS
+    assert idx.decide(psl, "b.com", "https://static.a.com/ads/widget.js", 6, standard) == ADS
+    assert idx.decide(psl, "www.youtube.com", "https://www.youtube.com/pagead/banner", 3, standard) == ADS
+    assert idx.decide(psl, "www.twitch.tv", "https://edge.ads.twitch.tv/bid", 8, standard) == ADS
+    assert video_service("notyoutube.com") == "" && video_service("twitch.tv.other") == ""
+}
+
+test "even aggressive mode keeps player-critical resources scoped to their video page" {
+    let psl = chromium_blood.net.Suffixes.parse("com\ntv\nnet")
+    let idx = Index.new()
+    let _ = idx.load("||googlevideo.com^\n||ttvnw.net^\n||youtube.com/youtubei/v1/player\n||gql.twitch.tv^", ADS)
+    assert idx.decide(psl, "youtube.com", "https://cdn.googlevideo.com/videoplayback?x=ads", 4, ADS) == 0
+    assert idx.decide(psl, "youtube.com", "https://youtube.com/youtubei/v1/player?key=abc", 8, ADS) == 0
+    assert idx.decide(psl, "youtube.com", "https://youtube.com/youtubei/v1/player/ad_break", 8, ADS) == ADS
+    assert idx.decide(psl, "twitch.tv", "https://usher.ttvnw.net/channel/hls/example.m3u8", 8, ADS) == 0
+    assert idx.decide(psl, "twitch.tv", "https://gql.twitch.tv/gql", 8, ADS) == 0
+    assert idx.decide(psl, "another.com", "https://gql.twitch.tv/gql", 8, ADS) == ADS
+}

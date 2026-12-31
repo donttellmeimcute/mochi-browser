@@ -1,0 +1,172 @@
+// Copyright The Chromium Authors. BSD license in LICENSE.
+// IPv4AddressToNumber and ChooseIPv6ContractionRange, url/url_canon_ip.{cc,h}.
+namespace chromium_blood.url
+
+priv fn number(s: str, start: u64, radix: u64, limit: u64) -> u64 fails { std.Malformed } {
+    let value = 0u64
+    for i in start..s.len() {
+        let d = hex_digit(s.byte(i))
+        if d >= radix || value > (limit - d) / radix { fail std.Malformed { at: i } }
+        value = value * radix + d
+    }
+    value
+}
+
+priv fn numeric_end(s: str) -> bool {
+    if s.is_empty() { return false }
+    let hex = s.starts_with("0x") || s.starts_with("0X")
+    let start = if hex { 2u64 } else { 0u64 }
+    for i in start..s.len() {
+        if hex {
+            if hex_digit(s.byte(i)) == 16 { return false }
+        } else if !digit(s.byte(i)) { return false }
+    }
+    true
+}
+
+priv fn ipv4_or_domain(domain: str) -> str fails { std.Malformed } {
+    let parts = domain.split(".")
+    let n = parts.len()
+    if n > 1 && parts[n-1] == "" { n = n - 1 }
+    if n == 0 || !numeric_end(parts[n-1]) { return domain.clone() }
+    if n > 4 { fail std.Malformed { at: 0 } }
+    let address = 0u64
+    let weight = 16777216u64
+    for i in 0..n {
+        let part = parts[i]
+        if part == "" { fail std.Malformed { at: i } }
+        let max_value = if i + 1 == n { weight * 256 - 1 } else { 255u64 }
+        let component = if part.starts_with("0x") || part.starts_with("0X") {
+            number(part, 2, 16, max_value)?
+        } else if part.starts_with("0") && part.len() > 1 {
+            number(part, 1, 8, max_value)?
+        } else {
+            number(part, 0, 10, max_value)?
+        }
+        address = address + if i + 1 == n { component } else { component * weight }
+        weight = weight / 256
+    }
+    "${address / 16777216}.${address / 65536 % 256}.${address / 256 % 256}.${address % 256}"
+}
+
+priv fn ip_groups(s: str, can_end_v4: bool) -> Vec<u64> fails { std.Malformed } {
+    let groups = Vec.new<u64>()
+    if s == "" { return move groups }
+    let list = s.split(":")
+    if list.len() > 8 { fail std.Malformed { at: 0 } }
+    for i in 0..list.len() {
+        let piece = list[i]
+        if can_end_v4 && i + 1 == list.len() && piece.contains(".") {
+            let octets = piece.split(".")
+            if octets.len() != 4 { fail std.Malformed { at: i } }
+            let pair = 0u64
+            for j in 0..4 {
+                if octets[j] == "" || (octets[j].len() > 1 && octets[j].starts_with("0")) {
+                    fail std.Malformed { at: j }
+                }
+                pair = pair * 256 + number(octets[j], 0, 10, 255)?
+                if j % 2 == 1 { groups.push(pair); pair = 0 }
+            }
+        } else {
+            if piece == "" || piece.len() > 4 { fail std.Malformed { at: i } }
+            groups.push(number(piece, 0, 16, 65535)?)
+        }
+    }
+    move groups
+}
+
+priv fn hex_group(x: u64) -> str {
+    let chars = "0123456789abcdef"
+    let out = std.bytes.Bytes.new()
+    let weight = 4096u64
+    for _ in 0..4 {
+        if x >= weight || weight == 1 { out.push_byte(chars.byte(x / weight % 16)) }
+        weight = weight / 16
+    }
+    out.to_str() ?? ""
+}
+
+priv fn ipv6(s: str) -> str fails { std.Malformed } {
+    if s.len() > 45 { fail std.Malformed { at: 45 } }
+    let halves = s.split("::")
+    if halves.len() > 2 || halves.is_empty() { fail std.Malformed { at: 0 } }
+    let groups = ip_groups(halves[0], halves.len() == 1)?
+    if halves.len() == 2 {
+        let end = ip_groups(halves[1], true)?
+        let occupied = groups.len() + end.len()
+        if occupied >= 8 { fail std.Malformed { at: 0 } }
+        for _ in occupied..8 { groups.push(0) }
+        for x in end { groups.push(x) }
+    }
+    if groups.len() != 8 { fail std.Malformed { at: 0 } }
+
+    // Compress the longest run of two or more zeros. Prefer the first tie.
+    let start = 8u64
+    let size = 1u64
+    let run = 0u64
+    for i in 0..8 {
+        run = if groups[i] == 0 { run + 1 } else { 0 }
+        if run > size { size = run; start = i + 1 - run }
+    }
+    let out = "["
+    for i in 0..8 {
+        if i == start { out.push("::") }
+        if i >= start && i < start + size { continue }
+        if i != 0 && i != start + size { out.push(":") }
+        out.push(hex_group(groups[i]))
+    }
+    out.push("]")
+    move out
+}
+
+priv fn canon_host(raw: str, special: bool) -> str fails { std.Malformed } {
+    if raw.starts_with("[") {
+        if !raw.ends_with("]") { fail std.Malformed { at: 0 } }
+        return ipv6(raw[1..raw.len()-1])?
+    }
+    let utf8 = if special { std.text.from_utf8(decode_bytes(raw, false))? } else { raw.clone() }
+    let unicode = false
+    for i in 0..utf8.len() { if utf8.byte(i) >= 128 { unicode = true; break } }
+    // Check forbidden bytes after UTS #46. A combining mark can compose
+    // with otherwise forbidden ASCII into a valid Unicode scalar.
+    let domain = if !special { utf8.clone() } else if unicode {
+        mapped_domain(utf8)?
+    } else { std.text.ascii_lower_str(utf8) }
+    for i in 0..domain.len() {
+        let b = domain.byte(i)
+        if b == 0 || b == ' ' || b == '#' || b == '/' || b == ':' || b == '<' || b == '>'
+            || b == '?' || b == '@' || b == '[' || b == '\\' || b == ']' || b == '^' || b == '|'
+            || (special && (b < 32 || b == '%' || b == 127)) {
+            fail std.Malformed { at: i }
+        }
+    }
+    if !special { return escape(raw, .Opaque) }
+    // url_canon_host.cc DoSimpleHost: ASCII labels bypass IDN validation,
+    // even if the decoded spelling starts with the ACE prefix.
+    if domain == "" { fail std.Malformed { at: 0 } }
+    ipv4_or_domain(domain)?
+}
+
+test "only non-ASCII hosts require IDN conversion after unescaping" {
+    assert canon_host("%58N--.EXAMPLE", true)? == "xn--.example"
+    assert (canon_host("exa%2fmple", true) ?? "") == ""
+    assert (canon_host("a%00.example", true) ?? "") == ""
+}
+
+test "legacy IPv4 bases, variable terminal field and overflow" {
+    assert ipv4_or_domain("0x7f.01.")? == "127.0.0.1"
+    assert ipv4_or_domain("2130706433")? == "127.0.0.1"
+    assert ipv4_or_domain("1.2.65535")? == "1.2.255.255"
+    assert (ipv4_or_domain("4294967296") ?? "bad") == "bad"
+    assert (ipv4_or_domain("1.2.65536") ?? "bad") == "bad"
+    assert ipv4_or_domain("001.example")? == "001.example"
+}
+
+test "IPv6 contractions, IPv4 tail and bad group counts" {
+    assert ipv6("0:0:0:0:0:0:0:0")? == "[::]"
+    assert ipv6("2001:0db8:0:0:3:0:0:1")? == "[2001:db8::3:0:0:1]"
+    assert ipv6("::ffff:192.0.2.1")? == "[::ffff:c000:201]"
+    assert ipv6("0:1:2:3:4:5:6:7")? == "[0:1:2:3:4:5:6:7]"
+    assert (ipv6("::1::2") ?? "bad") == "bad"
+    assert (ipv6("1:2:3") ?? "bad") == "bad"
+}

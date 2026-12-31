@@ -1,0 +1,85 @@
+namespace chromium_blood.browser
+
+test "closing an inactive tab does not change focus and stale replies are ignored" {
+    let s = Session.new(defaults())
+    let a = s.handle(cmd: "go", value: "example.org")
+    assert a.effect == "load" && a.id == 1
+    let _ = s.handle(cmd: "new")
+    assert s.view.active == 2 && s.view.tabs.len() == 2
+    let _ = s.handle(cmd: "close", id: 1)
+    let _ = s.handle(cmd: "title", id: 1, value: "residual title")
+    assert s.view.tabs.len() == 1 && s.view.active == 2
+    assert s.view.tabs[0].title == "Nueva pestaña"
+    let r = s.handle(cmd: "restore")
+    assert r.id == 3 && r.value == "https://example.org/"
+    assert !s.view.can_restore
+}
+
+test "reorder by ID, wrap selection and recreate the last closed tab" {
+    let s = Session.new(defaults())
+    let _ = s.handle(cmd: "new")
+    let _ = s.handle(cmd: "new")
+    let _ = s.handle(cmd: "move", id: 3, value: "0")
+    assert s.view.tabs[0].id == 3 && s.view.active == 3
+    let _ = s.handle(cmd: "prev")
+    assert s.view.active == 2
+    let _ = s.handle(cmd: "next")
+    assert s.view.active == 3
+    for _ in 0..3 { let _ = s.handle(cmd: "close") }
+    assert s.view.tabs.len() == 1 && s.view.active == 4
+}
+
+test "typed schemes and popups are checked before loading" {
+    let s = Session.new(defaults())
+    let a = s.handle(cmd: "popup", value: "javascript:alert(1)")
+    assert a.effect == "" && s.view.tabs.len() == 1
+    let _ = s.handle(cmd: "go", value: "https://alice:pw@example.com/")
+    assert s.view.tabs[0].home && s.view.tabs[0].address == ""
+}
+
+test "track counters per navigation and keep a session total" {
+    let s = Session.new(defaults())
+    let _ = s.handle(cmd: "go", value: "example.org")
+    s.view.record(0, 1, "https://ads.test/pixel?id=private")
+    s.view.record(0, 1, "https://ads.test/banner.jpg")
+    s.view.record(0, 2, "https://tag.test/pixel")
+    assert s.view.tabs[0].log.len() == 2 && s.view.tabs[0].log[0].times == 2
+    assert s.view.tabs[0].log[0].host == "ads.test"
+    assert s.view.ads == 2 && s.view.trackers == 1
+    let _ = s.handle(cmd: "go", value: "other.org")
+    assert s.view.tabs[0].log.is_empty() && s.view.tabs[0].ads == 0
+    assert s.view.ads == 2
+}
+
+test "exceptions apply only to the chosen host, not to siblings" {
+    let s = Session.new(defaults())
+    let _ = s.handle(cmd: "go", value: "x.example.org")
+    assert s.view.enabled(0) == 3
+    let saved = s.handle(cmd: "toggle", value: "site")
+    assert saved.save && s.view.enabled(0) == 0
+    let _ = s.handle(cmd: "go", value: "y.example.org")
+    assert s.view.enabled(0) == 3
+    let _ = s.handle(cmd: "toggle", value: "ads")
+    assert s.view.enabled(0) == 2
+    let prefs = load_preferences(std.json.encode(s.view.prefs))
+    assert prefs.paused.contains("x.example.org") && !prefs.ads
+}
+
+test "bookmarks persist but recent and closed tabs stay in memory" {
+    let s = Session.new(defaults())
+    let _ = s.handle(cmd: "go", value: "example.org")
+    let _ = s.handle(cmd: "title", value: "Example")
+    let _ = s.handle(cmd: "finish")
+    let _ = s.handle(cmd: "star")
+    assert s.view.prefs.bookmarks[0].title == "Example"
+    let _ = s.handle(cmd: "go", value: "private.example.org")
+    let _ = s.handle(cmd: "finish")
+    let _ = s.handle(cmd: "close")
+    let json = std.json.encode(s.view.prefs)
+    assert !json.contains("private.example.org")
+    assert s.view.history.len() == 2
+    let _ = s.handle(cmd: "clear")
+    assert s.view.history.is_empty() && !s.view.can_restore
+    let next = Session.new(load_preferences(json))
+    assert next.view.prefs.bookmarks.len() == 1 && next.view.history.is_empty()
+}

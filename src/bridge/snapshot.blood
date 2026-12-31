@@ -1,0 +1,109 @@
+// A flat stream of UTF-8 netstrings for the native UI. No runtime type
+// discovery is required on the startup path. Keep mochi_dispatch's JSON
+// interface available for tooling and check both transports in tests.
+namespace chromium_blood.bridge
+
+priv struct Packet { bytes: str = "2:M1," }
+priv fn Packet.put(mut p: Packet, text: str) {
+    p.bytes.push("${text.len()}:")
+    p.bytes.push(text)
+    p.bytes.push(",")
+}
+priv fn Packet.num(mut p: Packet, n: u64) { p.put("$n") }
+priv fn Packet.flag(mut p: Packet, value: bool) { p.bytes.push(if value { "1:1," } else { "1:0," }) }
+
+priv fn Packet.links(mut p: Packet, items: Vec<chromium_blood.browser.Link>) {
+    p.num(items.len())
+    for item in items { p.put(item.title); p.put(item.address) }
+}
+
+priv fn snapshot(v: chromium_blood.browser.View, action: chromium_blood.browser.Action) -> str {
+    let p = Packet {}
+    p.put(action.effect)
+    p.num(action.id)
+    p.put(action.value)
+    p.flag(action.save)
+
+    p.num(v.active)
+    p.put(v.panel)
+    p.put(v.notice)
+    p.num(v.ads)
+    p.num(v.trackers)
+    p.num(v.rules)
+    p.flag(v.can_restore)
+    p.num(v.tabs.len())
+    for t in v.tabs {
+        p.num(t.id)
+        p.put(t.title)
+        p.put(t.address)
+        p.put(t.host)
+        p.put(t.video)
+        p.flag(t.home)
+        p.flag(t.loading)
+        p.flag(t.back)
+        p.flag(t.forward)
+        p.num(t.zoom)
+        p.put(t.error)
+        p.num(t.ads)
+        p.num(t.trackers)
+    }
+    p.num(v.history.len())
+    p.flag(v.prefs.ads)
+    p.flag(v.prefs.trackers)
+    p.flag(v.prefs.fingerprint)
+    p.flag(v.prefs.aggressive)
+    p.put(v.prefs.provider)
+    p.num(v.prefs.paused.len())
+    for host in v.prefs.paused { p.put(host) }
+    p.links(v.prefs.bookmarks)
+
+    // History and the log of blocked resources only cross the ABI when
+    // the user is viewing the corresponding sheet.
+    let panel = v.sheet()
+    p.put(panel.name)
+    p.put(panel.title)
+    p.put(panel.icon)
+    p.num(panel.rows.len())
+    for row in panel.rows {
+        p.put(row.style)
+        p.put(row.icon)
+        p.put(row.title)
+        p.put(row.detail)
+        p.put(row.cmd)
+        p.put(row.value)
+        p.flag(row.checked)
+    }
+    std.mem.replace(mut p.bytes, "")
+}
+
+@export("mochi_event")
+pub fn event(handle: u64, cmd: [u8], tab_id: u64, argument: [u8]) -> u64 {
+    if cmd.len() > 32 || argument.len() > 65536 { return 0 }
+    let e = chromium_blood.browser.Event {
+        cmd: std.text.from_utf8_slice(cmd) ?? ""
+        id: tab_id
+        value: std.text.from_utf8_slice(argument) ?? ""
+    }
+    std.hot.try_with_box_mut<Engine, u64>(handle, { mut st =>
+        st.session.view.rules = st.rules.count
+        let next = st.session.handle(e)
+        st.output = snapshot(st.session.view, next)
+        st.output.len()
+    }) ?? 0
+}
+
+@export("mochi_preferences")
+pub fn preferences(handle: u64) -> u64 {
+    std.hot.try_with_box_mut<Engine, u64>(handle, { mut st =>
+        st.output = std.json.encode(st.session.view.prefs)
+        st.output.len()
+    }) ?? 0
+}
+
+test "netstring sizes count UTF-8 bytes, not UTF-16 code units" {
+    let p = Packet {}
+    p.put("ñ:🍓,")
+    p.put("")
+    p.flag(false)
+    assert p.bytes == "2:M1,8:ñ:🍓,,0:,1:0,"
+}

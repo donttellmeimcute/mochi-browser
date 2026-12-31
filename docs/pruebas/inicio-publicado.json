@@ -1,0 +1,46 @@
+{
+  "dateUTC": "2026-12-31T04:35:41+00:00",
+  "profile": "Mochi.exe / Release / ms",
+  "results": [
+    {
+      "main": 1583.86,
+      "interactive": 2212.09
+    },
+    {
+      "main": 56.46,
+      "interactive": 283.39
+    },
+    {
+      "main": 57.16,
+      "interactive": 271.85
+    },
+    {
+      "main": 49.24,
+      "interactive": 254.93
+    },
+    {
+      "main": 53.04,
+      "interactive": 270.4
+    },
+    {
+      "main": 51.68,
+      "interactive": 264.29
+    },
+    {
+      "main": 47.49,
+      "interactive": 258.82
+    },
+    {
+      "main": 47.01,
+      "interactive": 261.25
+    },
+    {
+      "main": 50.02,
+      "interactive": 259.6
+    },
+    {
+      "main": 47.63,
+      "interactive": 258.19
+    }
+  ]
+}

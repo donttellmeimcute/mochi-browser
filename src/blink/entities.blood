@@ -1,0 +1,101 @@
+// Adapted from Blink HTML entity parsing. See assets/BLINK-LICENSE.txt.
+namespace chromium_blood.blink
+
+pub struct Entities { priv table: Map<str, str> }
+
+pub fn Entities.from_csv(csv: str) -> Entities {
+    let table = Map.new<str, str>()
+    for line in csv.lines() {
+        let fields = line.replace("\"", "").trim().split(",")
+        if fields.len() != 2 || fields[0] == "" { continue }
+        let replacement = ""
+        for scalar in fields[1].split(" ") {
+            if !scalar.starts_with("U+") || scalar.len() > 8 { continue }
+            let n = 0u64
+            for k in 2..scalar.len() {
+                let d = chromium_blood.url.hex_digit(scalar.byte(k))
+                if d == 16 { n = 0; break }
+                n = n*16+d
+            }
+            if n > 0 { std.text.push_scalar(mut replacement, n.to_u32()) }
+        }
+        if replacement != "" { table.insert(fields[0].clone(), move replacement) }
+    }
+    Entities { table }
+}
+
+pub fn Entities.len(e: Entities) -> u64 { e.table.len() }
+
+priv fn numeric(s: str, index: u64) -> (str, u64) {
+    let hex = index < s.len() && (s.byte(index) == 'x' || s.byte(index) == 'X')
+    let start = index + if hex { 1u64 } else { 0u64 }
+    let base = if hex { 16u64 } else { 10u64 }
+    let end = start
+    let value = 0u64
+    for i in start..s.len() {
+        let d = chromium_blood.url.hex_digit(s.byte(i))
+        if d >= base { break }
+        if value < 0x110000 { value = value * base + d }
+        end = i+1
+    }
+    if end == start { return ("", 0) }
+    if end < s.len() && s.byte(end) == ';' { end = end + 1 }
+    if value == 0 || value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff) {
+        return ("�", end)
+    }
+    if value >= 0x80 && value <= 0x9f {
+        return (std.text.from_scalar(std.text.windows_1252_char(value.to_u8())), end)
+    }
+    (std.text.from_scalar(value.to_u32()), end)
+}
+
+priv fn reference(e: Entities, s: str, index: u64, attribute: bool) -> (str, u64) {
+    if index >= s.len() { return ("", 0) }
+    if s.byte(index) == '#' { return numeric(s, index+1) }
+    let last = index
+    for k in index..std.num.min(s.len(), index+33) {
+        let b = s.byte(k)
+        if b == ';' { last = k+1; break }
+        if !chromium_blood.url.ascii_alpha(b) && !chromium_blood.url.digit(b) { break }
+        last = k+1
+    }
+    // The tokenizer consumes the longest matching name. Legacy semicolonless
+    // forms have an extra lookahead restriction inside attributes.
+    for j in 0..last-index {
+        let end = last-j
+        if e.table.get_view_str(s[index..end]) is .Some(value) {
+            if attribute && s.byte(end-1) != ';' && end < s.len() {
+                let next = s.byte(end)
+                if next == '=' || chromium_blood.url.ascii_alpha(next) || chromium_blood.url.digit(next) { break }
+            }
+            return (value.to_owned(), end)
+        }
+    }
+    ("", 0)
+}
+
+pub fn Entities.decode(e: Entities, s: str, attribute: bool) -> str {
+    let result = ""
+    loop (pos: u64 = 0) {
+        let amp = s.find_from("&", pos) ?? s.len()
+        result.push(s[pos..amp])
+        if amp == s.len() { break }
+        let (text, end) = reference(e, s, amp+1, attribute)
+        if end == 0 { result.push("&"); continue(amp+1) }
+        result.push(text)
+        continue(end)
+    }
+    move result
+}
+
+test "HTML numerics repair invalid values and map the Windows-1252 extension" {
+    let e = Entities.from_csv("")
+    assert e.decode("&#65;&#x1F353;&#x80; &#0;&#55296;&#x110000; &#Xzz", false) == "A🍓€ ��� &#Xzz"
+}
+
+test "longest entity match and ambiguous ampersands in attributes" {
+    let e = Entities.from_csv("amp;,U+00026\nnot,U+000AC\nnotin;,U+02209\nacE;,U+0223E U+00333\n")
+    assert e.len() == 4
+    assert e.decode("&amp;&notin;&notit;&acE;", false) == "&∉\u{ac}it;∾\u{333}"
+    assert e.decode("&notit;&not=1", true) == "&notit;&not=1"
+}

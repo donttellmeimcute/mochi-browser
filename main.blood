@@ -1,0 +1,76 @@
+namespace chromium_blood
+
+@derive(std.Json)
+priv struct Request { input: str, base: str = "", field: str = "", value: str = "" }
+
+@derive(std.Json)
+priv struct UrlResult {
+    href: str
+    origin: str
+    protocol: str
+    username: str
+    password: str
+    host: str
+    hostname: str
+    port: str
+    pathname: str
+    search: str
+    hash: str
+}
+
+priv fn url_result(input: str, base: str, field: str, value: str) -> str {
+    let parent = if base == "" { url.Url {} } else { url.parse(base) ?? url.Url {} }
+    if base != "" && parent.scheme == "" { return "null" }
+    let u = url.resolve(input, parent) ?? url.Url {}
+    if u.scheme == "" { return "null" }
+    if field != "" { u.set_component(field, value) }
+    std.json.encode(UrlResult {
+        href: u.spec(), origin: u.origin(), protocol: "${u.scheme}:",
+        username: u.username.clone(), password: u.password.clone(),
+        host: u.host(), hostname: u.hostname.clone(), port: u.port.clone(),
+        pathname: u.path.clone(),
+        search: if u.query == "?" { "" } else { u.query.clone() },
+        hash: if u.fragment == "#" { "" } else { u.fragment.clone() },
+    })
+}
+
+priv fn params_result(request: Request) -> str {
+    let p = url.SearchParams.parse(request.input)
+    if request.field == "sort" { p.sort() }
+    else if request.field == "set" { p.set(request.base, request.value) }
+    else if request.field == "append" { p.append(request.base, request.value) }
+    else if request.field == "remove" { p.remove(request.base) }
+    p.serialize()
+}
+
+priv fn cli(args: Vec<str>) needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let cmd = args.get(0) ?? ""
+    if cmd == "url" && args.len() >= 2 {
+        let result = url_result(args[1], args.get(2) ?? "", "", "")
+        std.sys.Stdio.write_out("$result\n")?
+    } else if cmd == "set" && args.len() == 4 {
+        let result = url_result(args[1], "", args[2], args[3])
+        std.sys.Stdio.write_out("$result\n")?
+    } else if cmd == "clean" && args.len() == 2 {
+        let result = url.share_link(args[1])
+        std.sys.Stdio.write_out("$result\n")?
+    } else if cmd == "params" && args.len() >= 2 {
+        let result = params_result(input: args[1].clone(), field: (args.get(2) ?? "").clone(), base: (args.get(3) ?? "").clone(), value: (args.get(4) ?? "").clone())
+        std.sys.Stdio.write_out("$result\n")?
+    } else if cmd == "url-batch" || cmd == "params-batch" {
+        let input = std.sys.Stdio.read_all_bytes(16777216)?.to_str()?
+        for line in input.lines() {
+            if line == "" { continue }
+            let request = std.json.decode<Request>(line)?
+            let result = if cmd == "params-batch" { std.json.encode(params_result(request)) }
+                else { url_result(request.input, request.base, request.field, request.value) }
+            std.sys.Stdio.write_out("$result\n")?
+        }
+    } else {
+        std.sys.Stdio.write_out("cb url <URL> [base]\ncb set <URL> <campo> <valor>\ncb clean <URL>\ncb params <query> [sort|set|append|remove] [nombre] [valor]\ncb url-batch < casos.jsonl\ncb params-batch < casos.jsonl\n")?
+    }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    provide { std.sys.Host } { cli(std.os.args())? }
+}

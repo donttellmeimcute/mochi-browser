@@ -1,0 +1,244 @@
+// Copyright The Chromium Authors. BSD license in LICENSE.
+// GURL, SchemeHostPort, Origin and relative resolution, adapted from url/.
+namespace chromium_blood.url
+
+pub const MAX_URL: u64 = 2097152
+
+@derive(std.Eq)
+pub struct Url {
+    scheme: str = ""
+    username: str = ""
+    password: str = ""
+    hostname: str = ""
+    port: str = ""
+    path: str = ""
+    // Leading delimiters distinguish an empty component from an absent one.
+    query: str = ""
+    fragment: str = ""
+    authority: bool = false
+    opaque: bool = false
+}
+
+pub fn scheme_of(s: str) -> str {
+    if s.is_empty() || !ascii_alpha(s.byte(0)) { return "" }
+    for i in 1..s.len() {
+        let b = s.byte(i)
+        if b == ':' { return std.text.ascii_lower_str(s[0..i].clone()) }
+        if !(ascii_alpha(b) || digit(b) || b == '-' || b == '+' || b == '.') { break }
+    }
+    ""
+}
+
+pub fn default_port(s: str) -> str {
+    if s == "http" || s == "ws" { return "80" }
+    if s == "https" || s == "wss" { return "443" }
+    if s == "ftp" { return "21" }
+    ""
+}
+
+pub fn Url.is_web(u: Url) -> bool { u.scheme == "http" || u.scheme == "https" }
+
+pub fn Url.host(u: Url) -> str {
+    if u.port == "" { return u.hostname.clone() }
+    "${u.hostname}:${u.port}"
+}
+
+pub fn Url.credentials(u: Url) -> bool { u.username != "" || u.password != "" }
+
+pub fn Url.spec(u: Url) -> str {
+    let out = "${u.scheme}:"
+    if u.authority {
+        out.push("//")
+        if u.credentials() {
+            out.push(u.username)
+            if u.password != "" { out.push(":"); out.push(u.password) }
+            out.push("@")
+        }
+        out.push(u.host())
+    } else if !u.opaque && u.path.starts_with("//") {
+        out.push("/.")
+    }
+    out.push(u.path)
+    out.push(u.query)
+    out.push(u.fragment)
+    move out
+}
+
+pub fn Url.origin(u: Url) -> str {
+    if default_port(u.scheme) != "" { return "${u.scheme}://${u.host()}" }
+    if u.scheme == "blob" {
+        let inner = parse(u.path) ?? Url {}
+        if inner.is_web() { return "${inner.scheme}://${inner.host()}" }
+    }
+    "null"
+}
+
+pub fn same_origin(a: Url, b: Url) -> bool {
+    let origin = a.origin()
+    origin != "null" && origin == b.origin()
+}
+
+pub fn Url.referrer(u: Url) -> str {
+    if !u.is_web() { return "" }
+    "${u.origin()}${u.path}${u.query}"
+}
+
+priv fn after_last(s: str, sep: u8) -> u64 {
+    for k in 0..s.len() {
+        if s.byte(s.len()-1-k) == sep { return s.len()-k }
+    }
+    0
+}
+
+priv fn set_authority(mut u: Url, text: str, special: bool, file: bool) fails { std.Malformed } {
+    u.authority = true
+    u.username = ""
+    u.password = ""
+    u.hostname = ""
+    u.port = ""
+    if text == "" {
+        if special && !file { fail std.Malformed { at: 0 } }
+        return
+    }
+    let user_end = after_last(text, '@')
+    if user_end > 0 {
+        if file || user_end == text.len() { fail std.Malformed { at: user_end } }
+        let pair = text[0..user_end-1].clone()
+        let sep = pair.find(":") ?? pair.len()
+        u.username = escape(pair[0..sep], .User)
+        if sep < pair.len() { u.password = escape(pair[sep+1..pair.len()], .User) }
+    }
+    let addr = text[user_end..text.len()].clone()
+    let close = if addr.starts_with("[") { (addr.find("]") ?? addr.len()) + 1 } else { 0u64 }
+    if close > addr.len() { fail std.Malformed { at: 0 } }
+    let sep = addr.find_from(":", close) ?? addr.len()
+    if sep == 0 { fail std.Malformed { at: 0 } }
+    u.hostname = canon_host(addr[0..sep].clone(), special)?
+    if file && u.hostname == "localhost" { u.hostname = "" }
+    if sep < addr.len() {
+        if file { fail std.Malformed { at: sep } }
+        if sep + 1 < addr.len() {
+            let value = number(addr, sep+1, 10, 65535)?
+            let port = "$value"
+            if default_port(u.scheme) != port { u.port = move port }
+        }
+    }
+}
+
+priv fn authority_and_path(mut u: Url, tail: str, special: bool, file: bool) fails { std.Malformed } {
+    let first = tail.find("/") ?? tail.len()
+    let authority = tail[0..first].clone()
+    let rest = tail[first..tail.len()].clone()
+    if file && is_drive(authority) {
+        set_authority(mut u, "", true, true)?
+        u.path = canon_path("/$tail", true)
+        return
+    }
+    set_authority(mut u, authority, special, file)?
+    u.path = if special && rest == "" { "/" } else { canon_path(rest, file) }
+}
+
+priv fn resolve_path(mut u: Url, raw: str, file: bool) {
+    if file && begins_drive(raw) {
+        u.path = canon_path("/$raw", true)
+        return
+    }
+    if raw.starts_with("/") {
+        if file && u.path.len() >= 3 && ascii_alpha(u.path.byte(1)) && u.path.byte(2) == ':'
+            && !begins_drive(raw[1..raw.len()]) {
+            let drive = u.path[0..3].clone()
+            u.path = canon_path("$drive$raw", true)
+        } else { u.path = canon_path(raw, file) }
+        return
+    }
+    let stop = after_last(u.path, '/')
+    let dir = if file && u.path.len() == 3 && stop == 1 && is_drive(u.path[1..3]) {
+        "${u.path}/"
+    } else { u.path[0..stop].clone() }
+    u.path = canon_path("$dir$raw", file)
+}
+
+priv fn parse_core(input: str, base: Url) -> Url fails { std.Malformed } {
+    if input.len() > MAX_URL { fail std.Malformed { at: MAX_URL } }
+    let s = clean(input)
+    let given = scheme_of(s)
+    let scheme = if given == "" { base.scheme.clone() } else { given.clone() }
+    if scheme == "" { fail std.Malformed { at: 0 } }
+    let file = scheme == "file"
+    let special = file || default_port(scheme) != ""
+    let begin = if given == "" { 0u64 } else { given.len() + 1 }
+    let hash = s.find("#") ?? s.len()
+    let question = std.num.min(s.find("?") ?? s.len(), hash)
+    let path_input = s[begin..question].clone()
+    let raw = if special { path_input.replace("\\", "/") } else { move path_input }
+    let relative = given == "" || (special && scheme == base.scheme && !raw.starts_with("//"))
+    let u = if relative { base.clone() } else { Url { scheme: scheme.clone() } }
+    let keep_query = relative && raw == "" && question == hash
+    if relative && base.opaque {
+        if raw != "" || question != hash || hash == s.len() { fail std.Malformed { at: 0 } }
+    } else if special && !file && (!relative || raw.starts_with("//")) {
+        let start = for i in 0..raw.len() { if raw.byte(i) != '/' { break i } } else { raw.len() }
+        authority_and_path(mut u, raw[start..raw.len()], true, false)?
+    } else if raw.starts_with("//") {
+        authority_and_path(mut u, raw[2..raw.len()], special, file)?
+    } else if relative {
+        if raw != "" { resolve_path(mut u, raw, file) }
+    } else if file {
+        u.authority = true
+        u.path = if raw == "" { "/" } else { canon_path(raw, true) }
+    } else if raw.starts_with("/") {
+        u.path = canon_path(raw, false)
+    } else {
+        u.opaque = true
+        u.path = escape(raw, .Opaque)
+        if raw.ends_with(" ") {
+            let end = u.path.len()-1
+            let prefix = u.path[0..end].clone()
+            u.path = "$prefix%20"
+        }
+    }
+    if !keep_query {
+        u.query = ""
+        if question < hash {
+            let part = if special { Piece.SpecialQuery } else { Piece.Query }
+            let q = escape(s[question+1..hash], part)
+            u.query = "?$q"
+        }
+    }
+    u.fragment = ""
+    if hash < s.len() {
+        let fragment = escape(s[hash+1..s.len()], .Fragment)
+        u.fragment = "#$fragment"
+    }
+    if u.spec().len() > MAX_URL { fail std.Malformed { at: MAX_URL } }
+    move u
+}
+
+pub fn parse(s: str) -> Url fails { std.Malformed } { parse_core(s, Url {})? }
+
+pub fn resolve(s: str, base: Url) -> Url fails { std.Malformed } { parse_core(s, base)? }
+
+test "GURL fields, userinfo and Unicode hosts" {
+    let u = parse("  Ht\ntPs://a:b@c@Bücher.Example:00443/a b/../c?x=1#t \r")?
+    assert u.spec() == "https://a:b%40c@xn--bcher-kva.example/c?x=1#t"
+    assert u.origin() == "https://xn--bcher-kva.example"
+    assert u.referrer() == "https://xn--bcher-kva.example/c?x=1"
+    assert same_origin(u, parse("https://bücher.example:443/")?)
+    assert !same_origin(u, parse("https://bücher.example:444/")?)
+}
+
+test "resolve relative, network, same-scheme, empty and fragment-only URLs" {
+    let base = parse("https://a.test/a/b/?q#x")?
+    assert resolve("../c", base)?.spec() == "https://a.test/a/c"
+    assert resolve("https:d", base)?.spec() == "https://a.test/a/b/d"
+    assert resolve("//EXAMPLE.org:443", base)?.spec() == "https://example.org/"
+    assert resolve("", base)?.spec() == "https://a.test/a/b/?q"
+    assert resolve("#", base)?.spec() == "https://a.test/a/b/?q#"
+    assert resolve("?", base)?.spec() == "https://a.test/a/b/?"
+}
+
+test "opaque origins do not compare equal" {
+    let u = parse("data:text/plain,hi")?
+    assert !same_origin(u, u)
+    assert parse("blob:https://example.com/abcd")?.origin() == "https://example.com"
+}

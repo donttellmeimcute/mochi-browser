@@ -1,0 +1,371 @@
+// Copyright The Chromium Authors. BSD license in LICENSE.
+// TabStripModel, NavigationController and SessionTab abstractions.
+// WebView2 owns live documents. Stable numeric IDs separate async events from tab order.
+namespace chromium_blood.browser
+
+pub const MAX_TABS: u64 = 32
+priv const MAX_HISTORY: u64 = 80
+priv const MAX_BOOKMARKS: u64 = 100
+priv const MAX_PAUSED: u64 = 128
+
+@derive(std.Json)
+pub struct Link { title: str, address: str }
+
+@derive(std.Json)
+pub struct Preferences {
+    ads: bool = true
+    trackers: bool = true
+    fingerprint: bool = true
+    aggressive: bool = false
+    provider: str = "ddg"
+    paused: Vec<str>
+    bookmarks: Vec<Link>
+}
+
+pub fn defaults() -> Preferences {
+    Preferences { paused: Vec.new<str>(), bookmarks: Vec.new<Link>() }
+}
+
+pub fn load_preferences(data: str) -> Preferences {
+    let safe = defaults()
+    if data.len() > 2097152 || data == "" { return move safe }
+    let prefs = std.json.decode<Preferences>(data) ?? defaults()
+    safe.ads = prefs.ads
+    safe.trackers = prefs.trackers
+    safe.fingerprint = prefs.fingerprint
+    safe.aggressive = prefs.aggressive
+    if prefs.provider == "google" || prefs.provider == "brave" { safe.provider = prefs.provider.clone() }
+    for entry in prefs.bookmarks {
+        if safe.bookmarks.len() >= MAX_BOOKMARKS { break }
+        let address = web_address(entry.address)
+        if address != "" && find_link(safe.bookmarks, address) == safe.bookmarks.len() {
+            safe.bookmarks.push(Link { title: caption(entry.title), address })
+        }
+    }
+    for host in prefs.paused {
+        if safe.paused.len() >= MAX_PAUSED { break }
+        if host.len() > 255 || host == "" || safe.paused.contains(host) { continue }
+        let url = chromium_blood.url.parse("https://$host/") ?? chromium_blood.url.Url {}
+        if url.hostname == host { safe.paused.push(host.clone()) }
+    }
+    move safe
+}
+
+@derive(std.Json)
+pub struct Block { host: str, kind: u64, times: u64 = 1 }
+
+@derive(std.Json)
+pub struct Tab {
+    id: u64
+    title: str = "Nueva pestaña"
+    address: str = ""
+    host: str = ""
+    video: str = ""
+    home: bool = true
+    loading: bool = false
+    back: bool = false
+    forward: bool = false
+    zoom: u64 = 100
+    error: str = ""
+    ads: u64 = 0
+    trackers: u64 = 0
+    log: Vec<Block>
+}
+
+priv fn new_tab(id: u64) -> Tab { Tab { id, log: Vec.new<Block>() } }
+
+@derive(std.Json)
+pub struct View {
+    tabs: Vec<Tab>
+    active: u64 = 1
+    panel: str = ""
+    notice: str = ""
+    history: Vec<Link>
+    prefs: Preferences
+    ads: u64 = 0
+    trackers: u64 = 0
+    rules: u64 = 0
+    can_restore: bool = false
+}
+
+pub struct Session {
+    view: View
+    priv next_id: u64 = 2
+    priv closed: Vec<str>
+}
+
+pub fn Session.new(move prefs: Preferences) -> Session {
+    Session {
+        view: View { tabs: [new_tab(1)], history: Vec.new<Link>(), prefs }
+        closed: Vec.new<str>()
+    }
+}
+
+@derive(std.Json)
+pub struct Event { cmd: str, id: u64 = 0, value: str = "" }
+
+@derive(std.Json)
+pub struct Action {
+    effect: str = ""
+    id: u64 = 0
+    value: str = ""
+    save: bool = false
+}
+
+pub fn View.index(v: View, id: u64) -> u64 {
+    for i in 0..v.tabs.len() { if v.tabs[i].id == id { return i } }
+    v.tabs.len()
+}
+
+priv fn find_link(items: Vec<Link>, address: str) -> u64 {
+    for i in 0..items.len() { if items[i].address == address { return i } }
+    items.len()
+}
+
+priv fn remember(mut items: Vec<Link>, tab: Tab, cap: u64) {
+    if tab.address == "" || tab.error != "" { return }
+    let previous = find_link(items, tab.address)
+    if previous < items.len() { let _ = try items.remove(previous) }
+    let _ = try items.insert(0, Link { address: tab.address.clone(), title: tab.title.clone() })
+    if items.len() > cap { items.truncate(cap) }
+}
+
+priv fn set_location(mut tab: Tab, address: str, fresh: bool) {
+    let u = chromium_blood.url.parse(address) ?? chromium_blood.url.Url {}
+    if !u.is_web() { return }
+    tab.address = address.clone()
+    tab.host = chromium_blood.net.bare_host(u.hostname)
+    tab.video = chromium_blood.filter.video_service(tab.host)
+    if fresh {
+        tab.title = tab.host.clone()
+        tab.error = ""
+        tab.loading = true
+        tab.ads = 0
+        tab.trackers = 0
+        tab.log.clear()
+    }
+}
+
+pub fn View.enabled(v: View, i: u64) -> u64 {
+    if i >= v.tabs.len() || v.prefs.paused.contains(v.tabs[i].host) { return 0 }
+    let ads = if v.prefs.ads { 1u64 } else { 0u64 }
+    let trackers = if v.prefs.trackers { 2u64 } else { 0u64 }
+    ads + trackers
+}
+
+pub fn View.record(mut v: View, i: u64, kind: u64, target: str) {
+    if i >= v.tabs.len() || (kind != 1 && kind != 2) { return }
+    if kind == 1 {
+        v.ads = v.ads + 1
+        v.tabs[i].ads = v.tabs[i].ads + 1
+    } else {
+        v.trackers = v.trackers + 1
+        v.tabs[i].trackers = v.tabs[i].trackers + 1
+    }
+    let u = chromium_blood.url.parse(target) ?? chromium_blood.url.Url {}
+    let host = clipped(u.hostname, 255)
+    if host == "" { return }
+    for block in mut v.tabs[i].log {
+        if block.host == host && block.kind == kind {
+            block.times = block.times + 1
+            return
+        }
+    }
+    if v.tabs[i].log.len() < 24 { v.tabs[i].log.push(Block { host, kind }) }
+}
+
+priv fn Session.create(mut s: Session) -> bool {
+    if s.view.tabs.len() >= MAX_TABS {
+        s.view.notice = "Ya hay 32 pestañas abiertas. Cierra una para continuar."
+        return false
+    }
+    let id = s.next_id
+    s.next_id = s.next_id + 1
+    s.view.tabs.push(new_tab(id))
+    s.view.active = id
+    s.view.panel = ""
+    true
+}
+
+priv fn Session.close_tab(mut s: Session, i: u64) -> Action {
+    let id = s.view.tabs[i].id
+    let removed = s.view.tabs.remove(i) ?? new_tab(0)
+    if removed.address != "" {
+        if s.closed.len() >= 20 { let _ = try s.closed.remove(0) }
+        s.closed.push(removed.address.clone())
+        s.view.can_restore = true
+    }
+    if s.view.tabs.is_empty() { let _ = s.create() }
+    else if id == s.view.active {
+        s.view.active = s.view.tabs[std.num.min(i, s.view.tabs.len()-1)].id
+        s.view.panel = ""
+    }
+    Action { effect: "close", id }
+}
+
+priv fn Session.navigate(mut s: Session, raw: str, create: bool, typed: bool) -> Action {
+    let address = if typed { omnibox(raw, s.view.prefs.provider) } else { web_address(raw) }
+    if address == "" {
+        s.view.notice = "Introduce una dirección HTTP o HTTPS válida o una búsqueda."
+        return Action {}
+    }
+    if create && !s.create() { return Action {} }
+    let pos = s.view.index(s.view.active)
+    s.view.panel = ""
+    s.view.tabs[pos].home = false
+    set_location(mut s.view.tabs[pos], address, true)
+    Action { id: s.view.active, effect: "load", value: move address }
+}
+
+priv fn Session.bookmark(mut s: Session, i: u64) -> Action {
+    if s.view.tabs[i].address == "" || s.view.tabs[i].home { return Action {} }
+    let at = find_link(s.view.prefs.bookmarks, s.view.tabs[i].address)
+    if at < s.view.prefs.bookmarks.len() {
+        let _ = try s.view.prefs.bookmarks.remove(at)
+        s.view.notice = "Favorito eliminado"
+    } else if s.view.prefs.bookmarks.len() == MAX_BOOKMARKS {
+        s.view.notice = "Has alcanzado el límite de 100 favoritos."
+        return Action {}
+    } else {
+        remember(mut s.view.prefs.bookmarks, s.view.tabs[i], MAX_BOOKMARKS)
+        s.view.notice = "Guardado en favoritos"
+    }
+    Action { save: true }
+}
+
+priv fn Session.toggle(mut s: Session, i: u64, name: str) -> Action {
+    if name == "ads" { s.view.prefs.ads = !s.view.prefs.ads }
+    else if name == "trackers" { s.view.prefs.trackers = !s.view.prefs.trackers }
+    else if name == "aggressive" { s.view.prefs.aggressive = !s.view.prefs.aggressive }
+    else if name == "fingerprint" {
+        s.view.prefs.fingerprint = !s.view.prefs.fingerprint
+        s.view.notice = "Se aplicará al cargar la página."
+        return Action { effect: "protection", id: s.view.active, save: true }
+    } else if name == "site" {
+        let host = s.view.tabs[i].host.clone()
+        if host == "" { return Action {} }
+        let pos = for j in 0..s.view.prefs.paused.len() {
+            if s.view.prefs.paused[j] == host { break j }
+        } else { s.view.prefs.paused.len() }
+        if pos < s.view.prefs.paused.len() {
+            let _ = try s.view.prefs.paused.remove(pos)
+        } else if pos < MAX_PAUSED && host.len() <= 255 {
+            s.view.prefs.paused.push(move host)
+        } else {
+            s.view.notice = "No se pudo guardar esta excepción."
+            return Action {}
+        }
+    } else { return Action {} }
+    s.view.notice = "Preferencias actualizadas"
+    Action { effect: "refresh", id: s.view.active, save: true }
+}
+
+// Events produced by the rendering engine never select a tab. An asynchronous
+// response for a closed ID cannot update the tab that moved into its position.
+priv fn Session.renderer(mut s: Session, i: u64, event: Event) -> Action {
+    if event.cmd == "start" || event.cmd == "source" {
+        let address = web_address(event.value)
+        if address != "" { set_location(mut s.view.tabs[i], address, event.cmd == "start") }
+    } else if event.cmd == "title" {
+        let title = caption(event.value)
+        if title != "" { s.view.tabs[i].title = move title }
+    } else if event.cmd == "navigation" {
+        s.view.tabs[i].back = event.value.contains("b")
+        s.view.tabs[i].forward = event.value.contains("f")
+    } else if event.cmd == "finish" {
+        s.view.tabs[i].loading = false
+        if event.value == "" {
+            s.view.tabs[i].error = ""
+            remember(mut s.view.history, s.view.tabs[i], MAX_HISTORY)
+        } else if event.value != "OperationCanceled" {
+            s.view.tabs[i].error = caption(event.value)
+        }
+    }
+    Action {}
+}
+
+pub fn Session.handle(mut s: Session, e: Event) -> Action {
+    let cmd = e.cmd
+    let id = if e.id == 0 { s.view.active } else { e.id }
+    let i = s.view.index(id)
+    if i == s.view.tabs.len() { return Action {} }
+    if cmd == "start" || cmd == "source" || cmd == "title" || cmd == "finish" || cmd == "navigation" {
+        return s.renderer(i, e)
+    }
+    s.view.notice = ""
+    if cmd == "go" { return s.navigate(e.value, false, true) }
+    if cmd == "link" || cmd == "popup" { return s.navigate(e.value, cmd == "popup", false) }
+    if cmd == "new" { let _ = s.create(); return Action { effect: "focus" } }
+    if cmd == "close" { return s.close_tab(i) }
+    if cmd == "restore" && !s.closed.is_empty() && s.view.tabs.len() < MAX_TABS {
+        let address = s.closed.pop() ?? ""
+        s.view.can_restore = !s.closed.is_empty()
+        return s.navigate(address, true, false)
+    }
+    if cmd == "switch" || cmd == "next" || cmd == "prev" {
+        let n = s.view.tabs.len()
+        let to = if cmd == "next" { (i+1)%n } else if cmd == "prev" { (i+n-1)%n } else { i }
+        s.view.active = s.view.tabs[to].id
+        s.view.panel = ""
+    } else if cmd == "move" {
+        let dest = std.num.parse_u64(e.value) ?? i
+        if dest < s.view.tabs.len() && dest != i {
+            let tab = s.view.tabs.remove(i) ?? new_tab(id)
+            let _ = try s.view.tabs.insert(dest, move tab)
+        }
+    } else if cmd == "panel" {
+        if e.value == "history" || e.value == "bookmarks" || e.value == "privacy"
+            || e.value == "settings" || e.value == "reader" || e.value == "" {
+            s.view.panel = e.value.clone()
+        }
+    } else if cmd == "home" {
+        s.view.tabs[i].home = true
+        s.view.panel = ""
+    } else if cmd == "back" || cmd == "forward" {
+        if s.view.panel != "" { s.view.panel = "" }
+        else if s.view.tabs[i].home && s.view.tabs[i].address != "" { s.view.tabs[i].home = false }
+        else if !s.view.tabs[i].home { return Action { effect: cmd.clone(), id } }
+    } else if cmd == "reload" || cmd == "stop" || cmd == "find" || cmd == "read" || cmd == "downloads" {
+        if cmd == "find" || cmd == "downloads" || cmd == "reload" { s.view.panel = "" }
+        if !s.view.tabs[i].home { return Action { effect: cmd.clone(), id } }
+    } else if cmd == "zoom" {
+        let level = s.view.tabs[i].zoom
+        let z = if e.value == "+" { std.num.min(level+10, 200) }
+                else if e.value == "-" { std.num.max(level-10, 50) } else { 100u64 }
+        s.view.tabs[i].zoom = z
+        return Action { effect: "zoom", id, value: "$z" }
+    } else if cmd == "share" && !s.view.tabs[i].home {
+        let clean = chromium_blood.url.share_link(s.view.tabs[i].address)
+        if clean == "" {
+            s.view.notice = "No se copió el enlace. Puede contener credenciales o una firma."
+            return Action {}
+        }
+        return Action { effect: "copy", value: move clean }
+    } else if cmd == "star" { return s.bookmark(i) }
+    else if cmd == "unstar" {
+        let at = find_link(s.view.prefs.bookmarks, e.value)
+        if at < s.view.prefs.bookmarks.len() {
+            let _ = try s.view.prefs.bookmarks.remove(at)
+            return Action { save: true }
+        }
+    } else if cmd == "toggle" { return s.toggle(i, e.value) }
+    else if cmd == "resume" {
+        for j in 0..s.view.prefs.paused.len() {
+            if s.view.prefs.paused[j] == e.value {
+                let _ = try s.view.prefs.paused.remove(j)
+                return Action { save: true, effect: "refresh", id }
+            }
+        }
+    } else if cmd == "provider" {
+        if e.value == "google" || e.value == "ddg" || e.value == "brave" {
+            s.view.prefs.provider = e.value.clone()
+            return Action { save: true }
+        }
+    } else if cmd == "clear" {
+        s.view.history.clear()
+        s.closed.clear()
+        s.view.can_restore = false
+        s.view.notice = "Historial de esta sesión eliminado"
+    }
+    Action {}
+}

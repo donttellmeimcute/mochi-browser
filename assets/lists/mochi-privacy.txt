@@ -1,0 +1,18 @@
+! Mochi. Supplement for beacons, family of analytics services and advertising pixels.
+||google-analytics.com^$third-party
+||analytics.google.com^$third-party
+||analytics.twitter.com^$third-party
+||connect.facebook.net/*/fbevents.js
+||facebook.com/tr/$third-party
+||bat.bing.com^$third-party
+||analytics.tiktok.com^$third-party
+||px.ads.linkedin.com^$third-party
+||static.hotjar.com^$third-party
+||script.hotjar.com^$third-party
+||api.segment.io^$third-party
+||cdn.segment.com/analytics.js/
+||cdn.mxpnl.com^$third-party
+||api.mixpanel.com^$third-party
+||clarity.ms/tag/$third-party
+/tracking/pixel.gif^$image
+/tracking/beacon^$ping,xmlhttprequest

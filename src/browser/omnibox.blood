@@ -1,0 +1,104 @@
+// Copyright The Chromium Authors. BSD license in LICENSE.
+// components/omnibox/browser/autocomplete_input.cc and url_formatter/url_fixer.cc.
+namespace chromium_blood.browser
+
+pub const MAX_ADDRESS: u64 = 8192
+
+pub fn clipped(s: str, limit: u64) -> str {
+    if s.len() <= limit { return s.clone() }
+    s[0..s.floor_char_boundary(limit)].clone()
+}
+
+pub fn caption(s: str) -> str {
+    let text = clipped(s, 180)
+    let safe = ""
+    for c in text.chars() {
+        let n: u32 = c
+        if n < 32 || n == 127 || (n >= 0x202a && n <= 0x202e) || (n >= 0x2066 && n <= 0x2069) {
+            continue
+        }
+        std.text.push_char(mut safe, c)
+    }
+    safe.trim()
+}
+
+pub fn web_address(raw: str) -> str {
+    if raw.len() > MAX_ADDRESS { return "" }
+    let u = chromium_blood.url.parse(raw) ?? chromium_blood.url.Url {}
+    if !u.is_web() || u.credentials() || u.hostname == "" { return "" }
+    let address = u.spec()
+    if address.len() > MAX_ADDRESS { return "" }
+    move address
+}
+
+priv fn host_end(input: str) -> u64 {
+    for i in 0..input.len() {
+        let b = input.byte(i)
+        if b == '/' || b == '\\' || b == '?' || b == '#' { return i }
+    }
+    input.len()
+}
+
+priv fn numeric_port(input: str, colon: u64) -> bool {
+    if colon+1 >= input.len() { return false }
+    for i in colon+1..input.len() {
+        if !chromium_blood.url.digit(input.byte(i)) { return false }
+    }
+    true
+}
+
+priv fn search(term: str, provider: str) -> str {
+    let q = chromium_blood.url.escape(term, .Form)
+    if provider == "google" { return "https://www.google.com/search?q=$q" }
+    if provider == "brave" { return "https://search.brave.com/search?q=$q" }
+    "https://duckduckgo.com/?q=$q"
+}
+
+pub fn omnibox(raw: str, provider: str) -> str {
+    if raw.len() > MAX_ADDRESS { return "" }
+    let s = raw.trim()
+    if s == "" { return "" }
+    if s.starts_with("?") {
+        let term = s[1..s.len()].clone().trim()
+        if term == "" { return "" }
+        return web_address(search(term, provider))
+    }
+
+    let scheme = chromium_blood.url.scheme_of(s)
+    if scheme == "http" || scheme == "https" { return web_address(s) }
+    if s.starts_with("//") { return web_address("https:$s") }
+    let end = host_end(s)
+    let authority = s[0..end].clone()
+    let colon = authority.find(":") ?? authority.len()
+    let has_port = colon < authority.len() && numeric_port(authority, colon)
+    if scheme != "" && !(has_port && (scheme.contains(".") || scheme == "localhost")) { return "" }
+    if s.contains("\t") || s.contains("\r") || s.contains("\n") || authority.contains("@") {
+        return ""
+    }
+    let name = if has_port { authority[0..colon].clone() } else { authority.clone() }
+    let lower = std.text.ascii_lower_str(name)
+    let local = lower == "localhost" || lower.ends_with(".localhost") || lower.starts_with("127.")
+        || lower == "[::1]" || lower.starts_with("[::1]:")
+    if !authority.contains(" ") && (local || name.contains(".") || name.starts_with("[")) {
+        if local { return web_address("http://$s") }
+        return web_address("https://$s")
+    }
+    web_address(search(s, provider))
+}
+
+test "omnibox distinguishes direct navigation, search and local development" {
+    assert omnibox("  BÜCHER.example/a b ", "ddg") == "https://xn--bcher-kva.example/a%20b"
+    assert omnibox("localhost:8080/test", "ddg") == "http://localhost:8080/test"
+    assert omnibox("[::1]:8000", "ddg") == "http://[::1]:8000/"
+    assert omnibox("té y pan", "ddg") == "https://duckduckgo.com/?q=t%C3%A9+y+pan"
+    assert omnibox("?example.org", "brave") == "https://search.brave.com/search?q=example.org"
+}
+
+test "never pass typed executable schemes, local paths or credentials to the renderer" {
+    assert omnibox("javascript:alert(1)", "ddg") == ""
+    assert omnibox("file:///C:/foo", "ddg") == ""
+    assert omnibox("data:text/html,hello", "ddg") == ""
+    assert omnibox("https://user:pass@a.test", "ddg") == ""
+    assert omnibox("https://x.test:90000", "ddg") == ""
+    assert caption("test\nfoo") == "testfoo"
+}

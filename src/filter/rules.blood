@@ -1,0 +1,240 @@
+// Copyright The Chromium Authors. BSD license in LICENSE.
+// DocumentSubresourceFilter and URLPatternIndex, adapted for a local ABP subset.
+namespace chromium_blood.filter
+
+pub const ADS: u64 = 1
+pub const TRACKERS: u64 = 2
+// This bit is passed only as policy input, separate from the rule flags.
+pub const COMPATIBLE: u64 = 8
+priv const ALLOW: u64 = 4
+priv const LIMIT: u64 = 32768
+
+// Bits use the numeric WebView2 WebResourceContext values. Fetch and XHR
+// share the list syntax. Context 1 is for subframes only, never top navigation.
+priv fn context_mask(name: str) -> u64 {
+    if name == "subdocument" || name == "frame" { return 2 }
+    if name == "stylesheet" || name == "css" { return 4 }
+    if name == "image" { return 8 }
+    if name == "media" { return 16 }
+    if name == "font" { return 32 }
+    if name == "script" { return 64 }
+    if name == "xmlhttprequest" || name == "xhr" { return 384 }
+    if name == "websocket" { return 2048 }
+    if name == "ping" || name == "beacon" { return 16384 }
+    if name == "other" { return 65536 }
+    if name == "popup" { return 131072 }
+    0
+}
+
+priv struct Rule {
+    pattern: Pattern
+    source: u64
+    positive: u64 = 0
+    negative: u64 = 0
+    party: u64 = 0
+    include: Vec<str>
+    exclude: Vec<str>
+    next: u64 = 0
+}
+
+priv fn add_option(mut rule: Rule, option: str) -> bool {
+    if option == "third-party" || option == "3p" || option == "~first-party" {
+        rule.party = 2
+    } else if option == "~third-party" || option == "1p" || option == "first-party" {
+        rule.party = 1
+    } else if option.starts_with("domain=") || option.starts_with("from=") {
+        let eq = option.find("=") ?? 0
+        let items = option[eq+1..option.len()].clone().split("|")
+        for domain in items {
+            if domain == "" || domain.contains("*") || domain.contains("/") { return false }
+            if domain.starts_with("~") { rule.exclude.push(domain[1..domain.len()].clone()) }
+            else { rule.include.push(domain.clone()) }
+        }
+    } else {
+        let negative = option.starts_with("~")
+        let start = if negative { 1u64 } else { 0u64 }
+        let mask = context_mask(option[start..option.len()])
+        if mask == 0 { return false }
+        if negative { rule.negative = rule.negative | mask }
+        else { rule.positive = rule.positive | mask }
+    }
+    true
+}
+
+priv fn Rule.applies(r: Rule, page: str, third: bool, mask: u64) -> bool {
+    if (r.party == 2 && !third) || (r.party == 1 && third) { return false }
+    if (r.positive != 0 && (r.positive & mask) == 0) || (r.negative & mask) != 0 { return false }
+    for domain in r.exclude { if chromium_blood.net.subdomain(page, domain) { return false } }
+    if r.include.is_empty() { return true }
+    for domain in r.include { if chromium_blood.net.subdomain(page, domain) { return true } }
+    false
+}
+
+pub struct Index {
+    priv hosts: Map<str, u64>
+    priv rules: Vec<Rule>
+    priv heads: Map<u64, u64>
+    priv sizes: Map<u64, u64>
+    count: u64 = 0
+}
+
+pub fn Index.new() -> Index {
+    Index {
+        hosts: Map.new<str, u64>(), rules: Vec.new<Rule>(),
+        heads: Map.new<u64, u64>(), sizes: Map.new<u64, u64>(),
+    }
+}
+
+priv fn Index.add(mut index: Index, line: str, kind: u64) -> bool {
+    if line.len() < 2 || line.len() > 1536 || line.starts_with("!") || line.starts_with("[")
+        || line.contains("##") || line.contains("#@#") || line.contains("#?#") || line.contains("#$#")
+        || line.contains("#%#") || line.contains("#@?#") || line.contains("#@$#") { return false }
+    let exception = line.starts_with("@@")
+    let skip = if exception { 2u64 } else { 0u64 }
+    let split = line.find("$$") ?? line.len()
+    if split <= skip || split - skip > 512 { return false }
+    let raw = line[skip..split].clone()
+    if raw.starts_with("/") && raw.ends_with("/") && raw.len() > 1 { return false }
+    let source = if exception { ALLOW } else { kind }
+    let opts = if split == line.len() { "" } else { line[split+1..line.len()].clone() }
+
+    // Fully anchored host-only rules are common enough for a direct suffix index.
+    if raw.starts_with("||") && raw.ends_with("^") && raw.len() > 3
+        && (opts == "" || opts == "third-party" || opts == "3p") {
+        let domain = std.text.ascii_lower_str(raw[2..raw.len()-1].clone())
+        let simple = true
+        for i in 0..domain.len() {
+            let b = domain.byte(i)
+            if !(chromium_blood.url.ascii_alpha(b) || chromium_blood.url.digit(b)
+                 || b == '-' || b == '.' || b == '_') { simple = false; break }
+        }
+        if simple {
+            let old = index.hosts.get(domain) ?? 0
+            let flag = if opts == "" { source } else { source << 3 }
+            index.hosts.insert(move domain, old | flag)
+            return true
+        }
+    }
+
+    let r = Rule {
+        pattern: Pattern.parse(raw), source,
+        include: Vec.new<str>(), exclude: Vec.new<str>(),
+    }
+    if r.pattern.body == "" || r.pattern.body == "*" { return false }
+    if opts != "" {
+        for option in opts.split(",") { if !add_option(mut r, option) { return false } }
+    }
+    let key = key_for(r.pattern.body, index.sizes)
+    let n = index.sizes.get(key) ?? 0
+    index.sizes.insert(key, n+1)
+    r.next = index.heads.get(key) ?? 0
+    index.rules.push(move r)
+    index.heads.insert(key, index.rules.len())
+    true
+}
+
+pub fn Index.load(mut index: Index, data: str, kind: u64) -> u64 {
+    let added = 0u64
+    for line in data.lines() {
+        if index.add(line.trim(), kind) { added = added + 1 }
+    }
+    index.count = index.count + added
+    added
+}
+
+priv struct Request {
+    text: str
+    page: str
+    labels: Vec<u64>
+    offset: u64
+    third: bool
+    mask: u64
+}
+
+priv fn Index.hit(index: Index, key: u64, q: Request) -> u64 {
+    let flags = 0u64
+    let head = index.heads.get(key) ?? 0
+    loop (pos: u64 = head) {
+        if pos == 0 { break }
+        let rule = index.rules[pos-1]
+        if rule.applies(q.page, q.third, q.mask)
+            && rule.pattern.matches(q.text, q.offset, q.labels) {
+            flags = flags | rule.source
+            if (flags & ALLOW) != 0 { break }
+        }
+        continue(rule.next)
+    }
+    flags
+}
+
+priv fn Index.classify(index: Index, page: str, u: chromium_blood.url.Url,
+                       host: str, third: bool, context: u64) -> u64 {
+    let starts = chromium_blood.net.labels(host)
+    let flags = 0u64
+    for start in starts {
+        let found = index.hosts.get(host[start..host.len()]) ?? 0
+        flags = flags | (found & 7)
+        if third { flags = flags | (found >> 3) }
+    }
+    if (flags & ALLOW) != 0 || index.rules.is_empty() { return flags }
+    let address = "${u.scheme}://${u.host()}${u.path}${u.query}"
+    let q = Request {
+        text: std.text.ascii_lower_str(address), page: page.clone(), labels: move starts,
+        offset: u.scheme.len()+3, third, mask: 1u64 << context,
+    }
+    flags = flags | index.hit(0, q)
+    let key = 0u64
+    let seen = Set.new<u64>()
+    for i in 0..q.text.len() {
+        key = advance(key, q.text.byte(i))
+        if i+1 >= WIDTH && index.heads.contains(key) && seen.insert(key) {
+            flags = flags | index.hit(key, q)
+            if (flags & ALLOW) != 0 { break }
+        }
+    }
+    flags
+}
+
+pub fn Index.decide(index: Index, psl: chromium_blood.net.Suffixes, page: str,
+                    target: str, context: u64, enabled: u64) -> u64 {
+    if enabled == 0 || context > 17 || target.len() > LIMIT { return 0 }
+    let u = chromium_blood.url.parse(target) ?? chromium_blood.url.Url {}
+    if !u.is_web() && u.scheme != "ws" && u.scheme != "wss" { return 0 }
+    let host = chromium_blood.net.bare_host(u.hostname)
+    let third = psl.third_party(page, host)
+    let service = video_service(page)
+    if service != "" && player_resource(service, host, u.path) { return 0 }
+    if !third && (enabled & COMPATIBLE) != 0 && !separate_ad(service, host, u.path) { return 0 }
+    let flags = index.classify(page, u, host, third, context)
+    if (flags & ALLOW) != 0 { return 0 }
+    if (flags & enabled & ADS) != 0 { return ADS }
+    if (flags & enabled & TRACKERS) != 0 { return TRACKERS }
+    0
+}
+
+test "network filtering respects party, exact hosts, allow rules and resource types" {
+    let psl = chromium_blood.net.Suffixes.parse("org\ncom\n")
+    let idx = Index.new()
+    assert idx.load("||ads.example.org^\n@@||ads.example.org/ok*\n||cdn.example.org^$$third-party", ADS) == 3
+    assert idx.load("||tracker.com^$$script,third-party\n/trace.gif?*id=$$image", TRACKERS) == 2
+    assert idx.decide(psl, "x.org", "https://sub.ads.example.org/ad.js", 6, 3) == ADS
+    assert idx.decide(psl, "x.org", "https://ads.example.org/ok.png", 3, 3) == 0
+    assert idx.decide(psl, "x.org", "https://ads.example.org/a", 3, 2) == 0
+    assert idx.decide(psl, "x.org", "https://notads.example.org/", 3, 3) == 0
+    assert idx.decide(psl, "x.org", "https://cdn.example.org/a", 3, 3) == ADS
+    assert idx.decide(psl, "example.org", "https://cdn.example.org/a", 3, 3) == 0
+    assert idx.decide(psl, "a.org", "https://tracker.com/tag", 6, 3) == TRACKERS
+    assert idx.decide(psl, "a.org", "https://tracker.com/tag", 3, 3) == 0
+    assert idx.decide(psl, "a.org", "https://b.org/trace.gif?x&id=1", 3, 2) == TRACKERS
+}
+
+test "unsupported modifiers skip the whole rule and exceptions win" {
+    let psl = chromium_blood.net.Suffixes.parse("org")
+    let idx = Index.new()
+    let data = "! header\n##.banner\n||test.org^$$badfilter\n||img.org^$$domain=site.org|~sub.site.org\n@@||x.img.org^"
+    assert idx.load(data, ADS) == 2
+    assert idx.decide(psl, "site.org", "https://img.org/1", 3, 1) == ADS
+    assert idx.decide(psl, "other.org", "https://img.org/1", 3, 1) == 0
+    assert idx.decide(psl, "sub.site.org", "https://img.org/1", 3, 1) == 0
+    assert idx.decide(psl, "site.org", "https://x.img.org/", 3, 1) == 0
+}

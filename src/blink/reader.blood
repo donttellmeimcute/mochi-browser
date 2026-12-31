@@ -1,0 +1,174 @@
+// Adapted from Blink HTMLTokenizer and the character reference state machine.
+// See assets/BLINK-LICENSE.txt. This consumer emits text, never active HTML.
+namespace chromium_blood.blink
+
+@derive(std.Json)
+pub struct Block { role: str, text: str }
+
+priv struct Reader {
+    pending: str = ""
+    role: str = "text"
+    blocks: Vec<Block>
+}
+
+priv fn html_space(b: u8) -> bool {
+    b == ' ' || b == '\n' || b == '\t' || b == '\r' || b == 12
+}
+
+priv fn collapse(text: str) -> str {
+    let data = std.bytes.Bytes.new()
+    let gap = false
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if html_space(b) { gap = true; continue }
+        if gap && !data.is_empty() { data.push_byte(' ') }
+        gap = false
+        if b == 0 { data.push_str("�") } else { data.push_byte(b) }
+    }
+    data.to_str() ?? ""
+}
+
+priv fn Reader.flush(mut r: Reader) {
+    let text = if r.role == "code" { r.pending.clone() } else { collapse(r.pending) }
+    if text != "" && r.blocks.len() < 1500 { r.blocks.push(Block { role: r.role.clone(), text }) }
+    r.pending = ""
+}
+
+priv fn block_role(name: str) -> str {
+    if name.len() == 2 && name.byte(0) == 'h' && name.byte(1) >= '1' && name.byte(1) <= '6' {
+        return "heading"
+    }
+    if name == "li" { return "item" }
+    if name == "blockquote" { return "quote" }
+    if name == "pre" { return "code" }
+    if name == "p" || name == "section" || name == "div" || name == "article" || name == "main"
+        || name == "br" || name == "hr" || name == "tr" || name == "ul" || name == "ol"
+        || name == "figure" || name == "figcaption" || name == "dl" || name == "dt" || name == "dd" {
+        return "text"
+    }
+    ""
+}
+
+priv fn raw_tag(name: str) -> bool {
+    name == "style" || name == "script" || name == "title" || name == "textarea"
+        || name == "iframe" || name == "noscript" || name == "xmp" || name == "noembed"
+}
+
+priv fn excluded(name: str) -> bool {
+    name == "head" || name == "nav" || name == "footer" || name == "aside" || name == "template"
+        || name == "svg" || name == "button" || name == "select" || name == "canvas"
+}
+
+priv fn void_tag(name: str) -> bool {
+    name == "br" || name == "hr" || name == "img" || name == "source" || name == "input"
+        || name == "area" || name == "base" || name == "embed" || name == "link" || name == "meta"
+        || name == "col" || name == "track" || name == "param" || name == "wbr"
+}
+
+// Attribute values may themselves contain '>'. Only close tags outside quotes.
+priv fn tag_end(s: str, start: u64) -> u64 {
+    let quote = 0u8
+    for j in start..s.len() {
+        let b = s.byte(j)
+        if quote != 0 {
+            if b == quote { quote = 0 }
+        } else if b == '"' || b == '\'' { quote = b }
+        else if b == '>' { return j }
+    }
+    s.len()
+}
+
+priv fn skip_raw(lower: str, tag: str, start: u64) -> u64 {
+    let token = "</$tag"
+    loop (pos: u64 = start) {
+        let at = lower.find_from(token, pos) ?? lower.len()
+        if at >= lower.len() { return lower.len() }
+        let next = at + token.len()
+        if next >= lower.len() { return lower.len() }
+        let b = lower.byte(next)
+        if b == '>' || b == '/' || html_space(b) {
+            return std.num.min(tag_end(lower, next)+1, lower.len())
+        }
+        continue(next)
+    }
+}
+
+priv struct Frame { name: str, role: str, blocked: bool }
+
+pub fn article(html: str, entities: Entities) -> Vec<Block> {
+    let r = Reader { blocks: Vec.new<Block>() }
+    let lower = std.text.ascii_lower_str(html)
+    let stack = Vec.new<Frame>()
+    let blocked = false
+    let n = html.len()
+    loop (pos: u64 = 0) {
+        if pos >= n || r.blocks.len() >= 1500 { break }
+        let open = html.find_from("<", pos) ?? n
+        if open > pos && !blocked { r.pending.push(entities.decode(html[pos..open], false)) }
+        if open == n { break }
+        if open+4 <= n && html.byte(open+1) == '!' && html.byte(open+2) == '-' && html.byte(open+3) == '-' {
+            let end = html.find_from("-->", open+4) ?? n
+            continue(end+3)
+        }
+        if open+1 == n { if !blocked { r.pending.push("<") }; break }
+        let lead = html.byte(open+1)
+        if lead == '!' || lead == '?' { continue(tag_end(html, open+2)+1) }
+        let closing = lead == '/'
+        let start = open + if closing { 2u64 } else { 1u64 }
+        if start >= n || !chromium_blood.url.ascii_alpha(html.byte(start)) {
+            if !blocked { r.pending.push("<") }
+            continue(open+1)
+        }
+        let stop = for i in start..n {
+            let b = html.byte(i)
+            if html_space(b) || b == '/' || b == '>' { break i }
+        } else { n }
+        let end = tag_end(html, stop)
+        if end == n { break }
+        let tag = lower[start..stop].clone()
+        if !closing && raw_tag(tag) { continue(skip_raw(lower, tag, end+1)) }
+        let role = block_role(tag)
+        if closing {
+            let found = for k in 0..stack.len() {
+                let j = stack.len()-1-k
+                if stack[j].name == tag { break j }
+            } else { stack.len() }
+            if found < stack.len() {
+                if role != "" && !blocked { r.flush() }
+                r.role = stack[found].role.clone()
+                blocked = stack[found].blocked
+                stack.truncate(found)
+            }
+        } else {
+            if tag == "td" || tag == "th" { r.pending.push(" ") }
+            if role != "" && !blocked { r.flush() }
+            if !void_tag(tag) {
+                if stack.len() >= 512 { break }
+                stack.push(Frame { name: tag.clone(), role: r.role.clone(), blocked })
+                if excluded(tag) { blocked = true }
+                if role != "" && !(r.role == "quote" && role == "text") { r.role = role.clone() }
+            }
+        }
+        continue(end+1)
+    }
+    r.flush()
+    move r.blocks
+}
+
+test "reader tokenizes quoted attributes, comments, raw script text and nested inline markup" {
+    let entities = Entities.from_csv("amp;,U+00026\n")
+    let html = "<html><head><title>x</title></head><body><nav>skip</nav><h2>Hola</h2><!-- hidden --><p title='a > b'> uno  <em>dos</em> &amp; 3</p><script>if (2 < 3) '<p>bad'</script><ul><li>fin</li></ul></body></html>"
+    let blocks = article(html, entities)
+    assert blocks.len() == 3
+    assert blocks[0].role == "heading" && blocks[0].text == "Hola"
+    assert blocks[1].text == "uno dos & 3"
+    assert blocks[2].text == "fin" && blocks[2].role == "item"
+}
+
+test "reader preserves code and handles malformed or truncated input" {
+    let empty = Entities.from_csv("")
+    let blocks = article("<PRE> a \n b</PRE><p>Te quiero <3<!--", empty)
+    assert blocks.len() == 2
+    assert blocks[0].text == " a \n b"
+    assert blocks[1].text == "Te quiero <3"
+}

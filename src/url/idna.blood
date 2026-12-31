@@ -1,0 +1,91 @@
+// URL host compatibility checks supplementing Blood's UTS #46 mapping and NFC.
+// References: WHATWG URL 3.3, RFC 5892 A.1/A.2, RFC 5893 section 2.
+namespace chromium_blood.url
+
+priv fn idn_field(begin: u64, width: u64) -> u64 {
+    let value = 0u64
+    for i in begin..begin+width { value = value * 16 + hex_digit(IDN_RUNS.byte(i)) }
+    value
+}
+
+// Store only changes in bidi class, joining type, or the Virama property.
+priv fn idn_flags(cp: u64) -> u64 {
+    let lo = 0u64
+    let hi = IDN_RUNS.len()/8
+    while lo+1 < hi {
+        let mid = lo + (hi-lo)/2
+        if idn_field(mid*8, 6) <= cp { lo = mid } else { hi = mid }
+    }
+    idn_field(lo*8+6, 2)
+}
+
+priv fn valid_direction_and_joining(domain: str) -> bool {
+    let bidi = false
+    let valid = true
+    for label in domain.split(".") {
+        if label == "" { continue }
+        let initial = 7u64
+        let final_class = 7u64
+        let arabic = false
+        let european = false
+        let virama = false
+        let left = false
+        let pending = false
+        for scalar in label.chars() {
+            let cp: u32 = scalar
+            let flags = idn_flags(cp.to_u64())
+            let cls = flags & 7
+            let joining = (flags >> 3) & 7
+            if joining != 4 && pending {
+                if joining != 2 && joining != 3 { return false }
+                pending = false
+            }
+            if (cp == 0x200c || cp == 0x200d) && !virama {
+                if cp == 0x200d || !left { return false }
+                pending = true
+            }
+            if joining != 4 { left = joining == 1 || joining == 3 }
+            virama = (flags & 64) != 0
+
+            // L=0, R or AL=1, AN=2, EN=3, NSM=4, ES/CS/ET/ON/BN=5.
+            if initial == 7 { initial = cls }
+            if cls != 4 { final_class = cls }
+            if cls == 1 || cls == 2 { bidi = true }
+            if cls == 2 { arabic = true }
+            if cls == 3 { european = true }
+            if cls > 5 || (initial == 0 && (cls == 1 || cls == 2)) || (initial == 1 && cls == 0) {
+                valid = false
+            }
+        }
+        if pending { return false }
+        if initial > 1 || (arabic && european) { valid = false }
+        if initial == 0 && final_class != 0 && final_class != 3 { valid = false }
+        if initial == 1 && (final_class < 1 || final_class > 3) { valid = false }
+    }
+    !bidi || valid
+}
+
+priv fn mapped_domain(input: str) -> str fails { std.Malformed } {
+    let options = std.url.IdnaOptions { verify_dns_length: false, check_hyphens: false }
+    let ascii = std.url.domain_to_ascii_with(input, options)?
+    let unicode = std.url.domain_to_unicode_with(ascii, options)?
+    if !valid_direction_and_joining(unicode) { fail std.Malformed { at: 0 } }
+    move ascii
+}
+
+test "IDNA joiners require a virama or an appropriate cursive context" {
+    assert !valid_direction_and_joining("a\u{200c}b")
+    assert !valid_direction_and_joining("a\u{200d}b")
+    assert valid_direction_and_joining("क्\u{200d}ष")
+    assert valid_direction_and_joining("نامه\u{200c}ای")
+    assert !valid_direction_and_joining("نامه\u{200c}")
+}
+
+test "Bidi applies across all labels when any label has right-to-left text" {
+    assert valid_direction_and_joining("مثال.example")
+    assert valid_direction_and_joining("3.example")
+    assert !valid_direction_and_joining("3.مثال")
+    assert !valid_direction_and_joining("يa.test")
+    assert !valid_direction_and_joining("م2٢.example")
+    assert mapped_domain("BÜCHER.example")? == "xn--bcher-kva.example"
+}

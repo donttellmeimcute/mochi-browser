@@ -1,0 +1,117 @@
+// Copyright The Chromium Authors. BSD license in LICENSE.
+// Port of components/url_pattern_index/url_pattern.cc and fuzzy_pattern_matching.cc.
+namespace chromium_blood.filter
+
+@derive(Copy, Eq)
+pub enum Anchor { Anywhere, Boundary, Subdomain }
+
+pub struct Pattern {
+    body: str
+    left: Anchor = .Anywhere
+    right: bool = false
+}
+
+priv fn separator(b: u8) -> bool {
+    b < 128 && !chromium_blood.url.digit(b) && !chromium_blood.url.ascii_alpha(b)
+        && b != '_' && b != '-' && b != '.' && b != '%'
+}
+
+pub fn Pattern.parse(text: str) -> Pattern {
+    let left = if text.starts_with("||") { Anchor.Subdomain }
+               else if text.starts_with("|") { Anchor.Boundary } else { Anchor.Anywhere }
+    let a = if left is .Subdomain { 2u64 } else if left is .Boundary { 1u64 } else { 0u64 }
+    let right = text.len() > a && text.ends_with("|")
+    let end = if right { text.len()-1 } else { text.len() }
+    Pattern { body: std.text.ascii_lower_str(text[a..end].clone()), left, right }
+}
+
+// A wildcard consumes the shortest possible substring. On a mismatch only
+// the most recent wildcard needs to grow. No recursive search or regular expressions.
+priv fn matches_at(pattern: Pattern, text: str, start: u64) -> bool {
+    let body = pattern.body
+    let n = text.len()
+    let m = body.len()
+    let anywhere = pattern.left is .Anywhere
+    let retry = if anywhere { 0u64 } else { m+1 }
+    let cursor = start
+    let steps = 0u64
+    loop (i: u64 = start, j: u64 = 0) {
+        steps = steps + 1
+        if steps > (n+m+1)*32 { return false }
+        if j == m && (!pattern.right || i == n) { return true }
+        if j < m {
+            let op = body.byte(j)
+            if op == '*' {
+                retry = j+1
+                cursor = i
+                continue(i, j+1)
+            }
+            if op == '^' && i == n && j+1 == m { return true }
+            if i < n && (op == text.byte(i) || (op == '^' && separator(text.byte(i)))) {
+                continue(i+1, j+1)
+            }
+        }
+        if retry > m || cursor >= n { return false }
+        cursor = cursor + 1
+        continue(cursor, retry)
+    }
+}
+
+// Host boundaries come from the parsed URL, never a substring in userinfo,
+// the path, or a query parameter. Incoming text is lower-case ASCII.
+pub fn Pattern.matches(p: Pattern, text: str, host_offset: u64, labels: Vec<u64>) -> bool {
+    if p.left is .Subdomain {
+        for offset in labels {
+            if offset + host_offset < text.len() && matches_at(p, text, offset+host_offset) { return true }
+        }
+        return false
+    }
+    matches_at(p, text, 0)
+}
+
+// Like url_pattern_index/ngram_extractor.h, use only contiguous literal
+// bytes. The index narrows candidates, never substitutes for a complete match.
+priv const WIDTH: u64 = 5
+priv const MASK: u64 = 0xffffffffff
+
+priv fn advance(previous: u64, b: u8) -> u64 {
+    ((previous << 8) | b.to_u64()) & MASK
+}
+
+priv fn key_for(body: str, sizes: Map<u64, u64>) -> u64 {
+    let streak = 0u64
+    let word = 0u64
+    let best = 0u64
+    let count = std.u64.MAX
+    for i in 0..body.len() {
+        let b = body.byte(i)
+        if b == '^' || b == '*' { streak = 0; word = 0; continue }
+        word = advance(word, b)
+        streak = streak + 1
+        if streak >= WIDTH {
+            let n = sizes.get(word) ?? 0
+            if n == 0 { return word }
+            if n < count { best = word; count = n }
+        }
+    }
+    best
+}
+
+test "subdomain anchors ignore fake hostnames in a query or similar prefix" {
+    let p = Pattern.parse("||ads.test^")
+    assert p.matches("https://x.ads.test/a", 8, [0,2,6])
+    assert !p.matches("https://xads.test/", 8, [0,5])
+    assert !p.matches("https://a.test/?q=ads.test/", 8, [0,2])
+    assert !p.matches("https://ads.test.example/", 8, [0,4,9])
+    assert p.matches("https://ads.test:443/", 8, [0,4])
+}
+
+test "wildcards, URL boundaries and separator placeholders" {
+    assert Pattern.parse("/ad^*pixel*.gif|").matches("https://x/ad?pixel2.gif", 8, [0])
+    assert !Pattern.parse("ad^").matches("ads", 0, [])
+    assert Pattern.parse("ad^").matches("xxad", 0, [])
+    assert !Pattern.parse("ad^").matches("xxad%20", 0, [])
+    assert !Pattern.parse("|http:").matches("https://x/?url=http:", 8, [0])
+    assert !Pattern.parse(".jpg|").matches("/test.jpg?a", 0, [])
+    assert Pattern.parse("xx*xx*ab").matches("xxyxxzzab", 0, [])
+}

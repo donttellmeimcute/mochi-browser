@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'">
+<title>Pruebas de reproducción y arranque · Mochi</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:28px}
+body{margin:0 auto;color:#442b40;background:#fff8fb;font:16px/1.58 "Segoe UI",sans-serif}
+header,main,footer{width:min(1030px,94vw);margin:auto}
+header{padding:28px 0 8px}
+.brand,nav,.stats,.top,.run{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.top{justify-content:space-between}
+.brand{font-size:25px;font-weight:800;color:#a62763;letter-spacing:-.8px;gap:9px}
+.brand svg{width:40px;height:46px}
+.brand small{font-size:12px;letter-spacing:.12em;margin:5px 0 0 5px;text-transform:uppercase}
+nav a{color:#66314d;text-decoration:none;padding:6px}
+a{color:#98245d;text-underline-offset:.17em}
+nav a:hover,summary:hover{color:#c32167;text-decoration:underline}
+h1,h2{letter-spacing:-.04em;line-height:1.14}
+h1{font-size:clamp(30px,5.2vw,54px);max-width:800px;margin:30px 0 12px}
+h2{font-size:clamp(23px,3vw,30px);margin:0}
+p{margin:12px 0 16px;max-width:88ch}
+.sub,small,.meta{color:#735769}
+.stats{align-items:stretch;margin:22px 0 0;gap:12px}
+.stats a{padding:18px 22px 20px;border-radius:21px;flex:1;min-width:210px;background:#f1e8ff;color:#552789;text-decoration:none}
+.stats a:nth-child(2){background:#ffe4ed;color:#972254}
+.stats a:nth-child(3){background:#dcf6ee;color:#136454}
+.stats a:hover{outline:2px solid currentColor;outline-offset:2px}
+.stats b{display:block;font-size:31px;letter-spacing:-.04em;line-height:1.38}
+.stats span{font-size:14px}
+section{background:#fff;border:1px solid #f3d5e2;padding:clamp(18px,3.3vw,36px);margin:20px 0;border-radius:24px;box-shadow:0 5px 0 #fbe5ef}
+.tag{font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.13em;color:#a32965;margin-bottom:9px}
+.table{overflow:auto;outline-offset:4px}
+table{width:100%;text-align:right;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+td,th{padding:10px 11px;border-bottom:1px solid #f6e5ed;white-space:nowrap}
+.name,th:first-child{text-align:left}
+th{font-size:13px;font-weight:650;background:#fff1f6;color:#8b345c}
+tbody tr:hover{background:#fff7fb}
+tr:last-child td{border-bottom:none}
+.hint,details{padding:14px 18px;border-radius:15px;background:#f9f5ff;font-size:15px;margin-top:16px}
+.hint{background:#fff6e8;color:#684429}
+.hint p,details p{margin:8px 0 0}
+summary{color:#673881;font-weight:650;cursor:pointer}
+.meta{font-size:14px;margin-bottom:0}
+.run{display:grid;grid-template-columns:25px 1fr 98px;gap:10px;margin:7px auto;font-size:14px;font-variant-numeric:tabular-nums}
+.run span{color:#7b6577}
+.run b{text-align:right;font-weight:600}
+.track{background:#f2ecf3;position:relative;height:14px;border-radius:9px}
+.track i{background:#713e62;position:absolute;width:2px;top:-5px;bottom:-5px}
+.fill{height:100%;background:#3d9f8d;border-radius:9px}
+.slow{background:#ec7a9e}
+footer{padding:0 8px 38px;font-size:14px;color:#765c70}
+@media(max-width:600px){body{font-size:15px}nav{gap:8px}.stats a{min-width:100%}.run{gap:5px}.stats b{font-size:26px}td,th{padding:8px}header{padding-top:16px}}
+@media print{body{background:white;font-size:12px}.stats a{min-width:140px}section{break-inside:avoid;box-shadow:none}nav{display:none}td,th{font-size:11px;padding:6px}details{display:none}section{padding:14px}.table{overflow:visible}}
+</style>
+</head>
+<body id="arriba">
+<header>
+<div class="top">
+<div class="brand">
+<svg aria-hidden="true" viewBox="0 0 52 58" fill="white" stroke="#9f526f" stroke-width="2.5">
+<path d="M11 26Q0 0 12 4Q18 4 23 22H29Q35 4 40 4Q52 1 41 26C60 48 36 53 26 53S-8 48 11 26Z"/>
+<path d="M13 11L17 23M39 11L35 23" stroke="#ffabc8" stroke-width="4" stroke-linecap="round"/>
+<circle cx="17" cy="36" r="1.4"/><circle cx="35" cy="36" r="1.4"/>
+<path d="M22 39Q24 43 26 39Q28 43 30 39" fill="none"/>
+</svg>
+Mochi <small>0.1.0 · Windows x64</small>
+</div>
+<nav aria-label="Secciones"><a href="#twitch">Twitch</a><a href="#youtube">YouTube</a><a href="#inicio">Arranque</a><a href="#metodo">Método</a></nav>
+</div>
+<h1>Reproducción y arranque</h1>
+<p class="sub">31 de diciembre de 2026 · UTC &nbsp; / &nbsp; Pruebas en modo estándar, sin iniciar sesión. Cada serie se ejecutó en una pestaña de Mochi con perfil InPrivate.</p>
+<div class="stats">
+<a href="#twitch">Twitch<b>10 de 10</b><span>Directos reproducidos a 720p</span></a>
+<a href="#youtube">YouTube<b>$yt_complete de 5</b><span>Vídeos terminados en la última serie</span></a>
+<a href="#inicio">Inicio en menos de 500 ms<b>$fast de $runs</b><span>Procesos con la pantalla inicial lista</span></a>
+</div>
+</header>
+<main>
+<section id="twitch">
+<div class="tag">01 · Twitch</div>
+<h2>Diez directos seguidos</h2>
+<p>El vídeo avanzó un total de <strong>$streams_seconds segundos</strong>. Aparecieron indicadores publicitarios en <strong>$streams_ad_signals de $streams_samples observaciones</strong>. El filtro bloqueó $streams_ads solicitudes publicitarias y $streams_trackers de rastreo.</p>
+<div class="table" tabindex="0" role="region" aria-label="Reproducción y bloqueos por canal">
+<table><thead><tr><th>Canal</th><th>Calidad</th><th>Avance (s)</th><th>Pausa máx.</th><th>Señales</th><th>Pub. bloq.</th><th>Rastreo bloq.</th></tr></thead>
+<tbody>$stream_rows</tbody></table></div>
+<p class="meta">La pausa máxima se expresa en muestras consecutivas sin avance, tomadas aproximadamente cada segundo. Las últimas dos columnas cuentan solicitudes bloqueadas.</p>
+<div class="hint"><strong>Repetición de $repeat_name</strong>
+<p>Durante 120 intervalos se midieron $repeat_seconds s de avance, $repeat_frames fotogramas y $repeat_dropped descartados. El reproductor indicó pausa en $repeat_pauses muestras y falta de datos en $repeat_buffer muestras. La reproducción se recuperó sola. Se desconoce la causa.</p></div>
+<details><summary>Cómo se confirmó que eran emisiones en vivo</summary>
+<p>Se exigió una señal de directo además de un reproductor visible, dimensiones válidas y un reloj de vídeo que avanzara. Los diez canales mostraron el contador de tiempo de emisión. Se buscaron etiquetas de anuncio, cuentas regresivas, pausas publicitarias y espacios laterales visibles.</p>
+<p><a href="pruebas/twitch.json">Datos de los diez canales</a> · <a href="pruebas/twitch-repeticion.json">Datos de la repetición</a></p></details>
+</section>
+<section id="youtube">
+<div class="tag">02 · YouTube</div>
+<h2>Cinco vídeos en la misma pestaña</h2>
+<p>Se verificaron $yt_time s de vídeo en $yt_samples observaciones. Vídeos con señales publicitarias <strong>$yt_indicators de 5</strong>. Vídeos con avisos de bloqueo <strong>$yt_warning de 5</strong>.</p>
+<div class="table" tabindex="0" role="region" aria-label="Resultados de la serie final de YouTube">
+<table><thead><tr><th>Vídeo</th><th>Duración (s)</th><th>Terminó</th><th>Muestras</th><th>Señal</th><th>Aviso</th><th>Pub. bloq.</th></tr></thead>
+<tbody>$yt_rows</tbody></table></div>
+<p class="meta">«Señal» incluye estados publicitarios del reproductor y etiquetas o espacios publicitarios visibles. «Aviso» refleja mensajes detectados sobre el uso de bloqueadores.</p>
+<details><summary>Qué cambió entre las tres sesiones</summary>
+<p>En la serie inicial el cuarto vídeo indicó un estado publicitario al cargar. Se ajustó el filtrado de espacios publicitarios del documento inicial y las reglas de red. Después se repitió la misma lista en dos perfiles de prueba nuevos.</p>
+<div class="table"><table><thead><tr><th>Serie</th><th>Terminados</th><th>Muestras</th><th>Con señal</th><th>Con aviso</th><th>Pub. bloq.</th></tr></thead>
+<tbody>$sessions</tbody></table></div>
+<p><a href="pruebas/youtube-inicial.json">Inicial</a> · <a href="pruebas/youtube-corregido.json">Tras el ajuste</a> · <a href="pruebas/youtube-final.json">Última serie</a></p></details>
+</section>
+<section id="inicio">
+<div class="tag">03 · Arranque</div>
+<h2>$ms_median ms de mediana tras la primera apertura</h2>
+<p>El primer arranque tras compilar tardó <strong>$first ms</strong>. De ese tiempo, $first_main ms transcurrieron antes de entrar en la función principal. Las barras representan el tiempo desde el inicio del proceso hasta que la pantalla de inicio permite interactuar. La línea vertical marca 500 ms.</p>
+<div role="group" aria-label="Duración de cada apertura en milisegundos">$start_bars</div>
+<div class="hint"><strong>El tiempo varía con la carga del equipo.</strong>
+<p>Al probar el ejecutable recién extraído del ZIP durante una compilación, los tres arranques tardaron 1.647,42 ms, 580,63 ms y 352,49 ms. Una reapertura también superó los 500 ms. <a href="pruebas/inicio-descomprimido.json">Ver la serie adicional</a></p></div>
+<p class="meta">Cada apertura inicia un proceso distinto. La primera carga de una página web y la descarga de contenido no están incluidas. <a href="pruebas/inicio-publicado.json">Tiempos por etapa</a></p>
+</section>
+<section id="metodo">
+<div class="tag">04 · Interpretación</div>
+<h2>Qué demuestran las pruebas</h2>
+<p>Las solicitudes bloqueadas permiten comprobar la actividad del filtro. Varias solicitudes pueden corresponder a la misma pieza publicitaria. En un servidor de prueba local se comprobó que los recursos filtrados no llegaban al servidor y que al pausar el filtro sí llegaban.</p>
+<p>Los detectores se validaron con ejemplos locales que mostraban y retiraban indicadores de anuncios, una cuenta regresiva y un aviso de bloqueo. La observación se basa en señales del reproductor y de la página. Un anuncio insertado en el vídeo sin etiquetas, una aparición muy breve o cambios en el sitio podrían pasar inadvertidos.</p>
+<p>Los resultados dependen del momento, la red, el canal, la cuenta y el dispositivo. No garantizan que todas las sesiones estén libres de anuncios o de avisos.</p>
+<p class="meta"><a href="pruebas/escritorio.json">Pruebas locales</a> · <a href="PRUEBAS.md">Protocolo y comandos</a> · <a href="inicio.png">Captura del navegador</a></p>
+</section>
+</main>
+<footer><a href="#arriba">Volver arriba ↑</a> &nbsp; · &nbsp; Informe local de Mochi. No contiene cookies, direcciones de reproducción ni consultas a servicios externos.</footer>
+</body></html>

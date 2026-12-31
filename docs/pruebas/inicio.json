@@ -1,0 +1,86 @@
+{
+  "dateUTC": "2026-12-31T04:29:40+00:00",
+  "profile": "MochiQA / Release / ms",
+  "results": [
+    {
+      "main": 1178.37,
+      "engine": 1479.69,
+      "ready": 1732.73,
+      "shown": 1744,
+      "interactive": 1817.96,
+      "verified": 2048.93
+    },
+    {
+      "main": 55.71,
+      "engine": 185.67,
+      "ready": 200.87,
+      "shown": 211.79,
+      "interactive": 269.4,
+      "verified": 337.62
+    },
+    {
+      "main": 51.44,
+      "engine": 184.36,
+      "ready": 199.79,
+      "shown": 211.23,
+      "interactive": 265.76,
+      "verified": 333.47
+    },
+    {
+      "main": 51.69,
+      "engine": 176.95,
+      "ready": 193.35,
+      "shown": 204.28,
+      "interactive": 260.3,
+      "verified": 325.79
+    },
+    {
+      "main": 58.11,
+      "engine": 211.27,
+      "ready": 233.57,
+      "shown": 257.51,
+      "interactive": 328.3,
+      "verified": 404.24
+    },
+    {
+      "main": 65.99,
+      "engine": 220.49,
+      "ready": 238.74,
+      "shown": 253.26,
+      "interactive": 311.96,
+      "verified": 381.85
+    },
+    {
+      "main": 50.56,
+      "engine": 180.68,
+      "ready": 197.07,
+      "shown": 208.11,
+      "interactive": 267.64,
+      "verified": 333.48
+    },
+    {
+      "main": 52.19,
+      "engine": 181.79,
+      "ready": 197.2,
+      "shown": 210.67,
+      "interactive": 265.92,
+      "verified": 330.89
+    },
+    {
+      "main": 52.8,
+      "engine": 180.57,
+      "ready": 199.03,
+      "shown": 210.12,
+      "interactive": 268.16,
+      "verified": 333.41
+    },
+    {
+      "main": 50.77,
+      "engine": 178.3,
+      "ready": 198,
+      "shown": 208.58,
+      "interactive": 264.22,
+      "verified": 330.17
+    }
+  ]
+}

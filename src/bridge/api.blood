@@ -1,0 +1,132 @@
+// Native interface to the event loop. All handles belong to the creating thread.
+namespace chromium_blood.bridge
+
+priv struct Engine {
+    suffixes: chromium_blood.net.Suffixes
+    rules: chromium_blood.filter.Index
+    session: chromium_blood.browser.Session
+    entities: chromium_blood.blink.Entities
+    output: str = ""
+}
+
+@export("mochi_open")
+pub fn open(suffixes: [u8]) -> u64 {
+    let text = std.text.from_utf8_slice(suffixes) ?? ""
+    let state = Engine {
+        suffixes: chromium_blood.net.Suffixes.parse(text)
+        rules: chromium_blood.filter.Index.new()
+        session: chromium_blood.browser.Session.new(chromium_blood.browser.defaults())
+        entities: chromium_blood.blink.Entities.from_csv("")
+    }
+    match std.hot.try_box_new(move state) {
+        .Ok(handle) => handle,
+        .Err(_) => 0,
+    }
+}
+
+@export("mochi_close")
+pub fn close(handle: u64) -> bool { std.hot.try_box_drop<Engine>(handle) }
+
+@export("mochi_load")
+pub fn load(handle: u64, data: [u8], kind: u64) -> u64 {
+    if (kind != 1 && kind != 2) || data.len() > 16777216 { return 0 }
+    let text = std.text.from_utf8_slice(data) ?? ""
+    std.hot.try_with_box_mut<Engine, u64>(handle, { mut st => st.rules.load(text, kind) }) ?? 0
+}
+
+@export("mochi_decide")
+pub fn decide(handle: u64, first: [u8], target: [u8], context: u64, enabled: u64) -> u64 {
+    let page = std.text.from_utf8_slice(first) ?? ""
+    let address = std.text.from_utf8_slice(target) ?? ""
+    std.hot.try_with_box<Engine, u64>(handle, { st =>
+        st.rules.decide(st.suffixes, page, address, context, enabled)
+    }) ?? 0
+}
+
+@export("mochi_third_party")
+pub fn third_party(handle: u64, first: [u8], target: [u8]) -> bool {
+    let a = std.text.from_utf8_slice(first) ?? ""
+    let b = std.text.from_utf8_slice(target) ?? ""
+    std.hot.try_with_box<Engine, bool>(handle, { st => st.suffixes.third_party(a, b) }) ?? true
+}
+
+@export("mochi_config")
+pub fn config(handle: u64, data: [u8]) -> u64 {
+    if data.len() > 2097152 { return 0 }
+    let text = std.text.from_utf8_slice(data) ?? ""
+    std.hot.try_with_box_mut<Engine, u64>(handle, { mut st =>
+        st.session.view.prefs = chromium_blood.browser.load_preferences(text)
+        1u64
+    }) ?? 0
+}
+
+// Only the trusted window and native event handlers can call this command channel.
+// Replies stay in the same state box so the host never guesses the output size.
+@export("mochi_dispatch")
+pub fn dispatch(handle: u64, input: [u8]) -> u64 {
+    if input.len() > 65536 { return 0 }
+    let text = std.text.from_utf8_slice(input) ?? ""
+    let event = std.json.decode<chromium_blood.browser.Event>(text)
+        ?? chromium_blood.browser.Event { cmd: "sync" }
+    std.hot.try_with_box_mut<Engine, u64>(handle, { mut st =>
+        st.session.view.rules = st.rules.count
+        let action = st.session.handle(event)
+        let state = std.json.encode(st.session.view)
+        let effect = std.json.encode(action)
+        let panel = std.json.encode(st.session.view.sheet())
+        st.output = "{\"state\":$state,\"action\":$effect,\"sheet\":$panel}"
+        st.output.len()
+    }) ?? 0
+}
+
+@export("mochi_read")
+pub fn read(handle: u64, mut dest: [u8]) -> u64 {
+    let answer = std.hot.try_with_box_mut<Engine, str>(handle, { mut st =>
+        std.mem.replace(mut st.output, "")
+    }) ?? ""
+    if answer.len() > dest.len() { return 0 }
+    for i in 0..answer.len() { dest[i] = answer.byte(i) }
+    answer.len()
+}
+
+@export("mochi_request")
+pub fn request(handle: u64, id: u64, target: [u8], context: u64) -> u64 {
+    if target.len() > 32768 { return 0 }
+    let address = std.text.from_utf8_slice(target) ?? ""
+    std.hot.try_with_box_mut<Engine, u64>(handle, { mut st =>
+        let i = st.session.view.index(id)
+        let enabled = st.session.view.enabled(i)
+        if enabled == 0 { return 0u64 }
+        let mask = if st.session.view.prefs.aggressive { enabled }
+            else { enabled | chromium_blood.filter.COMPATIBLE }
+        let kind = st.rules.decide(st.suffixes, st.session.view.tabs[i].host, address, context, mask)
+        if kind != 0 { st.session.view.record(i, kind, address) }
+        kind
+    }) ?? 0
+}
+
+@export("mochi_web_url")
+pub fn web_url(data: [u8]) -> bool {
+    let text = std.text.from_utf8_slice(data) ?? ""
+    chromium_blood.browser.web_address(text) != ""
+}
+
+@export("mochi_entities")
+pub fn entities(handle: u64, data: [u8]) -> u64 {
+    if data.len() > 131072 { return 0 }
+    let text = std.text.from_utf8_slice(data) ?? ""
+    std.hot.try_with_box_mut<Engine, u64>(handle, { mut st =>
+        st.entities = chromium_blood.blink.Entities.from_csv(text)
+        st.entities.len()
+    }) ?? 0
+}
+
+@export("mochi_reader")
+pub fn reader(handle: u64, data: [u8]) -> u64 {
+    if data.len() > 4194304 { return 0 }
+    let html = std.text.from_utf8_slice(data) ?? ""
+    std.hot.try_with_box_mut<Engine, u64>(handle, { mut st =>
+        st.output = std.json.encode(chromium_blood.blink.article(html, st.entities))
+        st.output.len()
+    }) ?? 0
+}

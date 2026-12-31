@@ -1,0 +1,143 @@
+// Browser-owned UI model. Windows provides painting and text input. All actions
+// below go through the same Session.handle checks as keyboard and mouse events.
+namespace chromium_blood.browser
+
+@derive(std.Json)
+pub struct Row {
+    style: str = "line"
+    icon: str = ""
+    title: str = ""
+    detail: str = ""
+    cmd: str = ""
+    value: str = ""
+    checked: bool = false
+}
+
+@derive(std.Json)
+pub struct Sheet {
+    name: str = ""
+    title: str = ""
+    icon: str = ""
+    rows: Vec<Row>
+}
+
+priv fn Sheet.heading(mut p: Sheet, text: str) { p.rows.push(Row { style: "heading", title: text.clone() }) }
+priv fn Sheet.note(mut p: Sheet, text: str) { p.rows.push(Row { style: "note", title: text.clone() }) }
+priv fn Sheet.link(mut p: Sheet, icon: str, title: str, cmd: str, arg: str) {
+    p.rows.push(Row { icon: icon.clone(), title: title.clone(), cmd: cmd.clone(), value: arg.clone() })
+}
+priv fn Sheet.option(mut p: Sheet, icon: str, title: str, detail: str, key: str, checked: bool) {
+    p.rows.push(Row { style: "toggle", icon: icon.clone(), title: title.clone(), detail: detail.clone(),
+                       cmd: "toggle", value: key.clone(), checked })
+}
+
+priv fn Sheet.shields(mut p: Sheet, v: View, t: Tab) {
+    p.title = "Protección"
+    p.icon = "shield"
+    let site = !t.home && t.host != ""
+    let ads = if site { t.ads } else { v.ads }
+    let trackers = if site { t.trackers } else { v.trackers }
+    let prefs = v.prefs
+    p.note(if site { "Bloqueos en ${t.host}" } else { "Bloqueos en esta sesión" })
+    p.rows.push(Row { style: "stats", title: "$ads", detail: "$trackers" })
+    if site {
+        p.option("globe", "Filtrar en este sitio", "La excepción de red solo se aplica a ${t.host}.",
+                 "site", !prefs.paused.contains(t.host))
+    }
+    p.heading("Protección general")
+    p.option("shield", "Bloquear anuncios", "Filtra solicitudes y oculta espacios publicitarios en YouTube y Twitch.", "ads", prefs.ads)
+    p.option("lock", "Bloquear rastreadores", "Filtra solicitudes de seguimiento según las listas locales.", "trackers", prefs.trackers)
+    p.option("print", "Variar la huella gráfica", "Cambia ciertas lecturas de Canvas y WebGL por sitio y sesión.", "fingerprint", prefs.fingerprint)
+    let mode = if prefs.aggressive { "Agresivo" } else { "Estándar" }
+    p.option("sliders", "Nivel de bloqueo · $mode", "Activa el modo agresivo para filtrar más solicitudes del propio sitio.", "aggressive", prefs.aggressive)
+    if t.video != "" && site {
+        p.note("El reproductor y las transmisiones se mantienen accesibles. Si falla el vídeo, pausa el filtro de este sitio. Los anuncios integrados en el vídeo pueden seguir apareciendo.")
+    }
+    p.note("${v.rules} reglas de red locales. Las páginas pueden detectar el bloqueo. La variación gráfica puede alterar las imágenes exportadas.")
+    if site && !t.log.is_empty() {
+        p.heading("Dominios bloqueados en la pestaña")
+        for hit in t.log {
+            let what = if hit.kind == 1 { "Anuncios" } else { "Rastreadores" }
+            p.rows.push(Row { icon: "shield", title: hit.host.clone(), detail: "$what · ${hit.times}" })
+        }
+    }
+    if !prefs.paused.is_empty() {
+        p.heading("Sitios sin filtrado de red")
+        for host in prefs.paused { p.link("globe", "Reactivar en $host", "resume", host) }
+    }
+}
+
+priv fn Sheet.library(mut p: Sheet, v: View, saved: bool) {
+    p.title = if saved { "Favoritos" } else { "Historial" }
+    p.icon = if saved { "heart" } else { "history" }
+    if !saved {
+        p.note("Este historial se conserva en memoria hasta cerrar la ventana.")
+        if v.can_restore { p.link("history", "Reabrir la última pestaña cerrada", "restore", "") }
+        if !v.history.is_empty() { p.link("close", "Borrar historial de esta sesión", "clear", "") }
+    }
+    let entries = if saved { v.prefs.bookmarks } else { v.history }
+    if entries.is_empty() {
+        p.note(if saved { "Pulsa la estrella de la barra de direcciones para guardar una página aquí." }
+               else { "Las páginas que visites aparecerán aquí." })
+    }
+    for entry in entries {
+        let title = if entry.title == "" { entry.address.clone() } else { entry.title.clone() }
+        p.rows.push(Row { style: "entry", icon: p.icon.clone(), title,
+                          detail: entry.address.clone(), cmd: "link", value: entry.address.clone(), checked: saved })
+    }
+}
+
+priv fn Sheet.settings(mut p: Sheet, v: View, t: Tab) {
+    p.title = "Ajustes"
+    p.icon = "sliders"
+    p.rows.push(Row { style: "provider", title: "Buscador", value: v.prefs.provider.clone() })
+    if !t.home { p.rows.push(Row { style: "zoom", title: "Tamaño de página", value: "${t.zoom}%" }) }
+    p.heading("Herramientas")
+    p.link("shield", "Protección", "panel", "privacy")
+    p.link("heart", "Favoritos", "panel", "bookmarks")
+    p.link("history", "Historial", "panel", "history")
+    if !t.home {
+        p.link("globe", "Copiar enlace sin parámetros de rastreo conocidos", "share", "")
+        p.link("search", "Buscar en la página", "find", "")
+        p.link("down", "Descargas", "downloads", "")
+    }
+    p.heading("Atajos")
+    p.rows.push(Row { title: "Nueva pestaña · Reabrir", detail: "Ctrl+T · Ctrl+Mayús+T" })
+    p.rows.push(Row { title: "Dirección · Cerrar pestaña", detail: "Ctrl+L · Ctrl+W" })
+    p.rows.push(Row { title: "Guardar favorito · Historial", detail: "Ctrl+D · Ctrl+H" })
+    p.heading("Mochi 0.1")
+    p.note("Navegador experimental con núcleo en Blood y páginas en WebView2. Solo se guardan tus favoritos y preferencias de Mochi. Las páginas usan un perfil InPrivate.")
+}
+
+pub fn View.sheet(v: View) -> Sheet {
+    let p = Sheet { name: v.panel.clone(), rows: Vec.new<Row>() }
+    let t = v.tabs[v.index(v.active)]
+    if v.panel == "privacy" { p.shields(v, t) }
+    else if v.panel == "settings" { p.settings(v, t) }
+    else if v.panel == "bookmarks" || v.panel == "history" { p.library(v, v.panel == "bookmarks") }
+    else if v.panel == "reader" { p.title = t.title.clone(); p.icon = "book" }
+    else if !t.home && t.error != "" {
+        p.name = "error"
+        p.title = "No se pudo abrir la página"
+        p.icon = "globe"
+        p.note(t.address)
+        p.note(t.error)
+        p.link("refresh", "Reintentar", "link", t.address)
+    }
+    move p
+}
+
+test "trusted panels reflect settings and never interpret a web title as a command" {
+    let s = Session.new(defaults())
+    let _ = s.handle(cmd: "go", value: "www.youtube.com")
+    let _ = s.handle(cmd: "title", value: "<button>close</button>")
+    let _ = s.handle(cmd: "star")
+    let _ = s.handle(cmd: "panel", value: "bookmarks")
+    let panel = s.view.sheet()
+    assert panel.rows[0].cmd == "link" && panel.rows[0].value == "https://www.youtube.com/"
+    let _ = s.handle(cmd: "panel", value: "privacy")
+    let _ = s.handle(cmd: "toggle", value: "aggressive")
+    let shields = s.view.sheet()
+    assert shields.name == "privacy" && shields.rows[2].value == "site"
+    assert load_preferences(std.json.encode(s.view.prefs)).aggressive
+}

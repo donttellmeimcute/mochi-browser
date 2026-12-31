@@ -1,0 +1,140 @@
+// Copyright The Chromium Authors. BSD license in LICENSE.
+// Adapted from url_canon_{internal,path,query,etc}.cc.
+namespace chromium_blood.url
+
+@derive(Copy, Eq)
+pub enum Piece { User, Path, Query, SpecialQuery, Fragment, Opaque, Form }
+
+pub fn ascii_alpha(b: u8) -> bool {
+    (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+}
+
+pub fn digit(b: u8) -> bool { b >= '0' && b <= '9' }
+
+pub fn hex_digit(b: u8) -> u64 {
+    if digit(b) { return (b - '0').to_u64() }
+    if b >= 'a' && b <= 'f' { return (b - 'a').to_u64() + 10 }
+    if b >= 'A' && b <= 'F' { return (b - 'A').to_u64() + 10 }
+    16
+}
+
+priv fn escape_byte(b: u8, part: Piece) -> bool {
+    if b < 32 || b >= 127 { return true }
+    if part is .Opaque { return false }
+    if part is .Form {
+        return !(ascii_alpha(b) || digit(b) || b == '-' || b == '_' || b == '.' || b == '*')
+    }
+    if b == ' ' || b == '"' || b == '<' || b == '>' { return true }
+    if part is .Fragment { return b == '`' }
+    if b == '#' { return true }
+    if part is .Query | .SpecialQuery { return b == '\'' && part is .SpecialQuery }
+    if b == '?' || b == '^' || b == '`' || b == '{' || b == '}' { return true }
+    part is .User && (b == '/' || b == ':' || b == ';' || b == '=' || b == '@'
+                      || b == '[' || b == '\\' || b == ']' || b == '|')
+}
+
+pub fn escape(input: str, part: Piece) -> str {
+    let hex = "0123456789ABCDEF"
+    let out = std.bytes.Bytes.with_capacity(input.len())
+    for i in 0..input.len() {
+        let b = input.byte(i)
+        if b == ' ' && part is .Form {
+            out.push_byte('+')
+        } else if escape_byte(b, part) {
+            out.push_byte('%')
+            out.push_byte(hex.byte(b.to_u64() / 16))
+            out.push_byte(hex.byte(b.to_u64() % 16))
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.to_str() ?? ""
+}
+
+pub fn decode_bytes(input: str, form: bool) -> Vec<u8> {
+    let out = Vec.with_capacity<u8>(input.len())
+    loop (i: u64 = 0) {
+        if i >= input.len() { break }
+        let b = input.byte(i)
+        if b == '%' && i + 2 < input.len() {
+            let hi = hex_digit(input.byte(i + 1))
+            let lo = hex_digit(input.byte(i + 2))
+            if hi < 16 && lo < 16 {
+                out.push((hi * 16 + lo).to_u8())
+                continue(i + 3)
+            }
+        }
+        out.push(if b == '+' && form { ' ' } else { b })
+        continue(i + 1)
+    }
+    move out
+}
+
+// Trim C0 and space only at the edges. Tabs and line breaks are removed
+// throughout, before finding delimiters, including inside the scheme.
+priv fn clean(input: str) -> str {
+    let n = input.len()
+    let a = for i in 0..n { if input.byte(i) > 32 { break i } } else { n }
+    if a == n { return "" }
+    let b = for k in 0..n { if input.byte(n-1-k) > 32 { break n-k } } else { n }
+    input[a..b].clone().replace("\t", "").replace("\r", "").replace("\n", "")
+}
+
+// A dot is a directory only when the entire segment denotes "." or "..".
+priv fn dot_kind(s: str) -> u64 {
+    if s == "." { return 1 }
+    if s == ".." { return 2 }
+    if s.len() < 3 || s.len() > 6 { return 0 }
+    let lower = std.text.ascii_lower_str(s)
+    if lower == "%2e" { return 1 }
+    if lower == ".%2e" || lower == "%2e." || lower == "%2e%2e" { return 2 }
+    0
+}
+
+priv fn is_drive(s: str) -> bool {
+    s.len() == 2 && ascii_alpha(s.byte(0)) && (s.byte(1) == ':' || s.byte(1) == '|')
+}
+
+priv fn begins_drive(s: str) -> bool {
+    s.len() >= 2 && ascii_alpha(s.byte(0)) && (s.byte(1) == ':' || s.byte(1) == '|')
+        && (s.len() == 2 || s.byte(2) == '/' || s.byte(2) == '\\')
+}
+
+priv fn canon_path(raw: str, file: bool) -> str {
+    if raw == "" { return "" }
+    let start = if raw.starts_with("/") { 1u64 } else { 0u64 }
+    let pieces = raw[start..raw.len()].clone().split("/")
+    let stack = Vec.new<str>()
+    for i in 0..pieces.len() {
+        let segment = pieces[i]
+        let kind = dot_kind(segment)
+        if kind != 0 {
+            if kind == 2 && !stack.is_empty() && !(file && stack.len() == 1 && is_drive(stack[0])) {
+                let _ = stack.pop() ?? ""
+            }
+            if i + 1 == pieces.len() { stack.push("") }
+        } else if file && stack.is_empty() && is_drive(segment) {
+            stack.push(segment.replace("|", ":"))
+        } else {
+            stack.push(escape(segment, .Path))
+        }
+    }
+    let joined = std.text.join(stack, "/")
+    "/$joined"
+}
+
+test "escaping is byte based and preserves encoded path delimiters" {
+    assert escape("niño +", .Form) == "ni%C3%B1o+%2B"
+    assert escape("a%2Fb /", .Path) == "a%2Fb%20/"
+    assert escape("'#x", .SpecialQuery) == "%27%23x"
+    assert escape("'#x", .Fragment) == "'#x"
+    assert std.text.from_utf8(decode_bytes("x%20y+%2B%qq", true))? == "x y +%qq"
+}
+
+test "path contraction keeps repeated slashes and Windows roots" {
+    assert canon_path("/a///b/%2E./%2e/c", false) == "/a///c"
+    assert canon_path("/C|/../../a", true) == "/C:/a"
+    assert canon_path("/a/b/..", false) == "/a/"
+    assert canon_path("/../.b%2E", false) == "/.b%2E"
+    assert resolve("año", parse("file:///C:/docs/")?)?.spec() == "file:///C:/docs/a%C3%B1o"
+}

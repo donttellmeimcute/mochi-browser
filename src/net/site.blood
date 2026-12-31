@@ -1,0 +1,91 @@
+// Copyright The Chromium Authors. BSD license in LICENSE.
+// net/base/registry_controlled_domains and subresource_filter/FirstPartyOrigin.
+namespace chromium_blood.net
+
+pub struct Suffixes {
+    exact: Set<str>
+    wildcard: Set<str>
+    except: Set<str>
+}
+
+pub fn Suffixes.parse(data: str) -> Suffixes {
+    let p = Suffixes { exact: Set.new<str>(), wildcard: Set.new<str>(), except: Set.new<str>() }
+    for line in data.lines() {
+        let s = line.trim()
+        if s == "" || s.starts_with("//") { continue }
+        let skip = if s.starts_with("*.") { 2u64 } else if s.starts_with("!") { 1u64 } else { 0u64 }
+        let label = s[skip..s.len()].clone()
+        let ascii = std.url.domain_to_ascii_with(label, verify_dns_length: false, check_hyphens: false) ?? ""
+        if ascii == "" { continue }
+        if skip == 2 { let _ = p.wildcard.insert(move ascii) }
+        else if skip == 1 { let _ = p.except.insert(move ascii) }
+        else { let _ = p.exact.insert(move ascii) }
+    }
+    move p
+}
+
+pub fn bare_host(s: str) -> str {
+    if s.ends_with(".") { return s[0..s.len()-1].clone() }
+    s.clone()
+}
+
+pub fn subdomain(host: str, suffix: str) -> bool {
+    host == suffix || (host.len() > suffix.len() && host.ends_with(suffix)
+                      && host.byte(host.len()-suffix.len()-1) == '.')
+}
+
+pub fn labels(host: str) -> Vec<u64> {
+    let starts = Vec.new<u64>()
+    starts.push(0)
+    if host.len() <= 1024 && !host.starts_with("[") {
+        for i in 0..host.len() {
+            if host.byte(i) == '.' && i+1 < host.len() { starts.push(i+1) }
+        }
+    }
+    move starts
+}
+
+// The longest public suffix wins. An exception removes its leftmost label.
+// Private registries are included, so separate tenants remain separate sites.
+pub fn Suffixes.site(p: Suffixes, host: str) -> str {
+    if host == "" || host.starts_with("[") || host.len() > 1024 { return host.clone() }
+    if chromium_blood.url.digit(host.byte(host.len()-1)) {
+        let address = true
+        for i in 0..host.len() {
+            if host.byte(i) != '.' && !chromium_blood.url.digit(host.byte(i)) { address = false; break }
+        }
+        if address { return host.clone() }
+    }
+    let starts = labels(host)
+    if starts.len() < 2 { return host.clone() }
+    for i in 0..starts.len() {
+        let suffix = host[starts[i]..host.len()].clone()
+        if p.except.contains(suffix) { return move suffix }
+        if i > 0 && p.wildcard.contains(suffix) {
+            let at = if i > 1 { starts[i-2] } else { 0u64 }
+            return host[at..host.len()].clone()
+        }
+        if p.exact.contains(suffix) || i + 1 == starts.len() {
+            let at = if i > 0 { starts[i-1] } else { 0u64 }
+            return host[at..host.len()].clone()
+        }
+    }
+    host.clone()
+}
+
+pub fn Suffixes.third_party(p: Suffixes, first: str, target: str) -> bool {
+    if first == "" || target == "" { return true }
+    first != target && p.site(first) != p.site(target)
+}
+
+test "public suffix wildcard, exception, private tenants, IP addresses" {
+    let p = Suffixes.parse("com\nco.uk\n*.ck\n!www.ck\ngithub.io\n")
+    assert p.site("x.y.example.co.uk") == "example.co.uk"
+    assert p.site("a.b.c.ck") == "b.c.ck"
+    assert p.site("x.www.ck") == "www.ck"
+    assert p.third_party("alice.github.io", "bob.github.io")
+    assert !p.third_party("a.example.co.uk", "b.example.co.uk")
+    assert p.third_party("127.0.0.1", "10.0.0.1")
+    assert !subdomain("badsample.com", "sample.com")
+    assert subdomain("a.sample.com", "sample.com")
+}

@@ -1,0 +1,31 @@
+! Mochi. Supplement for common third-party ad origins and script paths.
+||doubleclick.net^$third-party
+||googlesyndication.com^$third-party
+||adnxs.com^$third-party
+||amazon-adsystem.com^$third-party
+||adsystem.com^$third-party
+||adsrvr.org^$third-party
+||adservice.google.com^$third-party
+||ads.pubmatic.com^$third-party
+||ads.twitter.com^$third-party
+||advertising.com^$third-party
+||adserver.yahoo.com^$third-party
+||adform.net^$third-party
+||criteo.com^$third-party
+||outbrain.com^$third-party
+||taboola.com^$third-party
+||securepubads.g.doubleclick.net^
+/ads/*.js^$script
+/adserver/*.js^$script
+/ads/banner*$image
+/advertisements/*.js^$script
+! Dedicated advertising endpoints. No whole-site or stream CDN blocks.
+||youtube.com/pagead/
+||youtube-nocookie.com/pagead/
+||youtube.com/youtubei/v1/player/ad_break^
+||youtube.com/get_midroll_info^
+||youtubei.googleapis.com/youtubei/v1/player/ad_break^
+||edge.ads.twitch.tv^
+||ads.twitch.tv^
+||ads.twitchcdn.net^
+||s.amazon-adsystem.com^$domain=twitch.tv
