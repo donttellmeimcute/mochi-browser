@@ -17,10 +17,15 @@ cleanup() {
 trap cleanup EXIT
 if [[ "$variant" == mac ]]; then
     arch="$(uname -m)"
-    "${xcode[@]}" -scheme MochiMac -destination "platform=macOS,arch=$arch" "ARCHS=$arch" build
+    "${xcode[@]}" -scheme MochiMac -destination "platform=macOS,arch=$arch" "ARCHS=$arch" ENABLE_DEBUG_DYLIB=NO build
     app="$products/Debug/Mochi.app"
-    codesign --force --sign - "$app/Contents/Frameworks/libmochi_core.dylib"
+    # Xcode can leave unsigned preview/debug libraries on Intel. Sign nested
+    # code first, even if a future SDK ignores ENABLE_DEBUG_DYLIB.
+    for binary in "$app"/Contents/Frameworks/*.dylib "$app"/Contents/MacOS/*.dylib; do
+        if [[ -f "$binary" ]]; then codesign --force --sign - "$binary"; fi
+    done
     codesign --force --sign - "$app"
+    codesign --verify --deep --strict "$app"
     export MOCHI_QA_PATH="$out"
     sourceDir="$out"
     "$app/Contents/MacOS/Mochi" --local-test &
