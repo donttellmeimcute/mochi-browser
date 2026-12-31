@@ -46,10 +46,19 @@ echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $qa/xcod
 unzip -q "$qa/xcodegen.zip" -d "$qa"
 "$qa/xcodegen/bin/xcodegen" generate
 phone="$(xcrun simctl list devices available -j | python3 -c '
-import json,sys
-print(max((tuple(int(i) for i in os.split("iOS-")[-1].split("-")), d["udid"])
-  for os, devices in json.load(sys.stdin)["devices"].items() if "iOS-18-" in os
-  for d in devices if d["name"]=="iPhone 16 Pro" and d["isAvailable"])[1])')"
+import json, os, sys
+major = int(os.environ.get("MOCHI_IOS_MAJOR", "18"))
+devices = [(tuple(map(int, runtime.split("iOS-")[-1].split("-"))), device)
+           for runtime, items in json.load(sys.stdin)["devices"].items()
+           if f"iOS-{major}-" in runtime
+           for device in items if device["isAvailable"] and device["name"].startswith("iPhone")]
+if not devices:
+    sys.exit(f"No hay un simulador de iPhone con iOS {major}")
+preferred = "iPhone 16 Pro" if major == 18 else "iPhone 17 Pro"
+version, device = max(devices, key=lambda d: (d[1]["name"] == preferred, d[0], d[1]["name"]))
+print(device["name"], "iOS", ".".join(map(str,version)), file=sys.stderr)
+print(device["udid"])')"
+python3 -c 'import subprocess,sys; subprocess.run(["xcrun","simctl","bootstatus",sys.argv[1],"-b"],check=True,timeout=900)' "$phone"
 destination="platform=iOS Simulator,id=$phone"
 xcodebuild -quiet build-for-testing -project Mochi.xcodeproj -scheme Integration \
     -configuration Release -derivedDataPath "$qa/DD" -destination "$destination" \
