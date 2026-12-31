@@ -21,6 +21,43 @@ struct WebPage: UIViewRepresentable {
 }
 #endif
 
+#if os(macOS)
+// Draw the wallpaper with AppKit. SwiftUI Canvas can abort on Intel Macs
+// whose virtual GPU does not advertise a Metal target architecture.
+final class CheckView: NSView {
+    override var isFlipped: Bool { true }
+    override var isOpaque: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let width = bounds.width, height = bounds.height
+        let cream = NSColor(srgbRed:1,green:0.973,blue:0.985,alpha:1)
+        cream.setFill()
+        NSBezierPath(rect:dirtyRect).fill()
+        NSColor(srgbRed:1,green:0.68,blue:0.79,alpha:0.15).setFill()
+        for n in stride(from:CGFloat(0),to:width,by:40) {
+            NSBezierPath(rect:NSRect(x:n,y:0,width:20,height:height)).fill()
+        }
+        for n in stride(from:CGFloat(0),to:height,by:40) {
+            NSBezierPath(rect:NSRect(x:0,y:n,width:width,height:20)).fill()
+        }
+        cream.setFill()
+        let radius = min(height/3.5,width/4)
+        for corner in [CGFloat(0),width] {
+            for j in 0..<5 {
+                let x = corner + (corner==0 ? 1 : -1) * CGFloat(j) * radius * 0.77
+                let y = height + radius * (0.39+CGFloat(j)*0.13)
+                NSBezierPath(ovalIn:NSRect(x:x-radius,y:y-radius,width:radius*2,height:radius*2)).fill()
+            }
+        }
+    }
+}
+
+struct Wallpaper: NSViewRepresentable {
+    func makeNSView(context: Context) -> CheckView { CheckView(frame:.zero) }
+    func updateNSView(_ view: CheckView,context: Context) {}
+}
+#else
 struct Wallpaper: View {
     var body: some View {
         Canvas { ctx,size in
@@ -42,14 +79,22 @@ struct Wallpaper: View {
     }
 }
 
+#endif
+
 struct Brand: View {
+    #if os(macOS)
+    private static let image = (try? Engine.resource("mascot.png")).flatMap { NSImage(data:$0) }
+    #else
+    private static let image = (try? Engine.resource("mascot.png")).flatMap { UIImage(data:$0) }
+    #endif
+
     var body: some View {
         VStack(spacing:-4) {
-            if let bytes = try? Engine.resource("mascot.png") {
+            if let art = Self.image {
                 #if os(macOS)
-                if let art=NSImage(data:bytes) { Image(nsImage:art).resizable().scaledToFit() }
+                Image(nsImage:art).resizable().scaledToFit()
                 #else
-                if let art=UIImage(data:bytes) { Image(uiImage:art).resizable().scaledToFit() }
+                Image(uiImage:art).resizable().scaledToFit()
                 #endif
             }
             Text("Mochi").font(.system(size:58,weight:.black,design:.rounded))
@@ -437,6 +482,7 @@ struct MainView: View {
                     .background(ink.opacity(0.94),in:Capsule()).padding(12).allowsHitTesting(false)
             }
         }.background(milk).tint(rose).foregroundStyle(ink).preferredColorScheme(.light)
+        .onAppear { browser.prepareIfNeeded() }
         .sheet(item:$browser.selectedDialog,onDismiss: {
             if browser.selectedDialog == nil,let sheet=browser.reply?.sheet,!sheet.name.isEmpty {
                 browser.dismissPanel()

@@ -73,7 +73,7 @@ final class Engine {
     private let sites: Sites
     let groups: [FilterGroup]
 
-    static func resource(_ name: String) throws -> Data {
+    nonisolated static func resource(_ name: String) throws -> Data {
         guard let base = Bundle.main.resourceURL else { throw BrowserError.missingData }
         return try Data(contentsOf: base.appendingPathComponent("MochiData").appendingPathComponent(name),
                         options: .mappedIfSafe)

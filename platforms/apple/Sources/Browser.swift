@@ -30,7 +30,7 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         var id: String { rawValue }
     }
 
-    private let dataStore = WKWebsiteDataStore.nonPersistent()
+    private lazy var dataStore = WKWebsiteDataStore.nonPersistent()
     private var engine: Engine?
     private var pages = [UInt64:WKWebView]()
     private var pending = [UInt64:Command]()
@@ -57,7 +57,6 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
             let first = try core.event("sync")
             self.engine = core
             reply = first
-            compileRules(first.state.prefs)
         } catch {
             fatalMessage = error.localizedDescription
         }
@@ -118,6 +117,15 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         selectedDialog = nil
         if let panel=reply?.sheet, !panel.name.isEmpty {
             send(panel.name == "error" ? "home" : "panel")
+        }
+    }
+
+    func prepareIfNeeded() {
+        // The native home is usable while WebKit opens its rule cache. Network
+        // actions still pass through the pending queue until all groups are ready.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.generation == 0, let prefs = self.reply?.state.prefs else { return }
+            self.compileRules(prefs)
         }
     }
 
