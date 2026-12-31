@@ -1,77 +1,65 @@
 # Mochi Browser
 
-Proyecto multiplataforma en desarrollo. Este primer corte contiene la aplicación de Windows, el núcleo y la compilación cruzada de las bibliotecas para Linux, macOS, Android y iOS.
+Navegador experimental de tema rosa con pestañas, lector de artículos y protección por sitio. El núcleo en [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28) gestiona direcciones, búsquedas, sesiones, favoritos y otras preferencias. El [port de Chromium](docs/PORTING.md) es parcial. Cada aplicación usa el motor web de su plataforma para mostrar las páginas.
 
-## Windows 0.1.0
+**[Descargar Mochi 0.2.0](https://github.com/donttellmeimcute/mochi-browser/releases/tag/v0.2.0)** · [Pruebas y tiempos de arranque](docs/PLATAFORMAS.md) · [Código y licencias](THIRD_PARTY.md)
 
-Navegador experimental para Windows x64 con interfaz rosa, núcleo en [Blood](https://github.com/anomalyco/blood/releases/tag/v0.0.28) y páginas en Microsoft Edge WebView2. Implementé en Blood la gestión de la sesión, la barra de direcciones, el análisis de URL, el filtrado de red, los paneles y un lector de texto. El [port de Chromium](docs/PORTING.md) es parcial. WebView2 sigue ejecutando Blink, V8 y la pila de red.
+<p align="center">
+  <img src="docs/plataformas/mac-inicio.png" width="68%" alt="Inicio rosa de Mochi en un Mac con los accesos a YouTube, Twitch, Wikipedia y privacidad">
+  <img src="docs/plataformas/iphone-inicio.png" width="21%" alt="La misma página de inicio en el simulador de iPhone">
+</p>
 
-![Inicio de Mochi con ilustración de un conejo y accesos a sitios](docs/inicio.png)
+## Elige tu plataforma
 
-[Ver resultados de Twitch, YouTube y arranque](docs/resultados.html) · [Cómo se hicieron las pruebas](docs/PRUEBAS.md)
+| Equipo | Descarga | Primer paso |
+| --- | --- | --- |
+| MacBook y otros Mac · macOS 15+ | [Aplicación universal](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0/Mochi-0.2.0-macOS-universal.zip) | Extrae `Mochi.app`. Incluye Intel y Apple Silicon. La firma es ad hoc y la aplicación no está notarizada. Si macOS impide abrirla, usa el [proyecto de Xcode](platforms/apple/README.md) con tu firma. |
+| iPhone · iOS 17.4+ | [Proyecto de Xcode con bibliotecas](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0/Mochi-0.2.0-Xcode.zip) | En un Mac abre `Mochi.xcodeproj`, selecciona `MochiPhone` y tu dispositivo, y configura tu equipo de desarrollo y un identificador único. [Guía de firma e instalación](platforms/apple/README.md). |
+| Simulador de iPhone · Apple Silicon | [Aplicación para Simulator](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0/Mochi-0.2.0-iPhone-simulator-arm64.zip) | Arrastra la aplicación extraída a un iPhone simulado en Xcode. Este archivo funciona solo en el simulador. |
+| Android 9+ · ARM64 | [APK de prueba](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0/Mochi-0.2.0-android-arm64.apk) | Abre el APK en el teléfono. Utiliza una firma temporal. Otra compilación puede exigir desinstalar la anterior y perder sus datos. [Guía de Android](platforms/android/README.md). |
+| Linux x86-64 | [Paquete .deb](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0/mochi-browser_0.2.0_amd64.deb) · [Tarball](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0/Mochi-0.2.0-linux-amd64.tar.gz) | Probado en Ubuntu 24.04. Requiere GTK 3, WebKitGTK 4.1 y Python. [Instalación](platforms/linux/README.md). |
+| Linux ARM64 | [Paquete .deb](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0/mochi-browser_0.2.0_arm64.deb) · [Tarball](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0/Mochi-0.2.0-linux-arm64.tar.gz) | En la carpeta del .deb ejecuta `sudo apt install ./mochi-browser_0.2.0_arm64.deb`. [Dependencias y otras distribuciones](platforms/linux/README.md). |
+| Windows x64 · 0.1.0 | [Versión portátil original](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0/Mochi-0.1.0-windows-x64.zip) | Extrae el ZIP completo y abre `Mochi.exe`. Requiere .NET Framework 4.8 y WebView2. [Guía de Windows](docs/WINDOWS.md). |
 
-## Abrir el navegador
+La publicación es preliminar. No hay una versión en App Store, TestFlight ni Google Play. Para [verificar la descarga](docs/PLATAFORMAS.md#comprobar-la-descarga), compara su suma SHA-256 con la de [SHA256SUMS.txt](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0/SHA256SUMS.txt).
 
-1. Extrae la carpeta `Mochi` completa del ZIP para Windows y conserva los archivos juntos. Si usas el proyecto ya compilado, abre `out\Mochi`.
-2. Ejecuta `Mochi.exe`. Requiere Windows x64, .NET Framework 4.8 y [WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/). La pantalla de inicio es local. WebView2 se inicia al abrir un sitio.
-3. Escribe una dirección o una búsqueda y pulsa Intro. Puedes elegir DuckDuckGo, Google o Brave Search en Ajustes. También puedes iniciar `Mochi.exe "https://www.twitch.tv/"`.
+## Protección y reproducción
 
-## Protección
+Pulsa el escudo para cambiar el filtrado general, crear una excepción para el sitio actual o ajustar la variación gráfica. La navegación espera a que las reglas estén listas. En la primera apertura, preparar las listas puede tomar unos segundos.
 
-Pulsa el escudo para consultar los bloqueos, el dominio y las opciones. Cada contador mide solicitudes clasificadas por el filtro. Varias solicitudes pueden corresponder a un anuncio y una solicitud bloqueada no demuestra que se evitó un anuncio visible.
+- Android y Windows filtran **anuncios y rastreadores** con 118.839 reglas locales de Blood. Mac, iPhone y Linux usan 102.353 reglas compatibles con WebKit. En WebKit, la cifra indica reglas preparadas. En Android y Windows, el panel también cuenta solicitudes bloqueadas.
+- Para reproducir **vídeos**, el nivel estándar conserva las rutas conocidas de reproducción. El nivel agresivo también examina más recursos del propio sitio. Si un reproductor falla, pausa el filtrado del dominio desde el escudo. Un sitio puede detectar el bloqueo y un vídeo puede incluir publicidad dentro de la transmisión.
+- Para variar la **huella gráfica** por sitio y sesión, Mochi modifica algunas lecturas de Canvas y el orden de las extensiones WebGL. Puede alterar imágenes exportadas. No anonimiza la conexión.
+- El **historial de Mochi** dura la sesión y se conserva en memoria. Se conservan favoritos, buscador y preferencias. El almacenamiento de las páginas depende del motor. En Android, WebView puede conservar archivos en disco. Las listas incluidas son locales y se actualizan al instalar otra compilación.
 
-- **Estándar** filtra recursos de terceros y rutas publicitarias concretas de YouTube y Twitch. Es la configuración usada para las pruebas de reproducción. **Agresivo** amplía el filtrado al propio sitio y puede afectar a algunas páginas.
-- **Filtrar en este sitio** activa o pausa las reglas de red y el filtrado de espacios publicitarios para el nombre de host actual. Si un reproductor falla, prueba a pausar el filtro. Puedes reactivarlo desde el panel.
-- **Variar la huella gráfica** funciona por separado. Usa una variación estable por origen, sitio superior y proceso. Afecta a algunas lecturas de Canvas y al orden de las extensiones WebGL. Puede modificar imágenes exportadas. Desactívala al editar imágenes si necesitas los píxeles exactos.
-- El filtro permite las rutas conocidas de reproducción y las listas de segmentos. Los anuncios que formen parte del vídeo pueden seguir apareciendo. Los sitios pueden detectar el bloqueo o mostrar avisos. Esta versión no garantiza anonimato ni acceso a contenido restringido.
+<p align="center">
+  <img src="docs/plataformas/android-inicio.png" width="23%" alt="Inicio de Mochi en Android">
+  <img src="docs/plataformas/android-proteccion.png" width="23%" alt="Bloqueos y controles por sitio en Android">
+  <img src="docs/plataformas/iphone-lectura.png" width="23%" alt="Modo de lectura en el simulador de iPhone">
+</p>
 
-Las listas incluidas son copias locales. No se descargan actualizaciones en segundo plano. Su procedencia, versión y licencia se indican en [Avisos de terceros](THIRD_PARTY.md).
+## Qué se ha probado
 
-![Panel de protección durante la prueba local](docs/proteccion.png)
+Los [escenarios locales](tests/portable/README.md) abren la aplicación, filtran un anuncio y un píxel de prueba y verifican que se siga reproduciendo vídeo. Las [pruebas con cinco vídeos de YouTube y diez directos de Twitch](docs/PRUEBAS.md) corresponden al cliente de Windows. Una sesión sin señales visibles de publicidad no permite garantizar el resultado en otra sesión o región.
 
-## Datos y navegación
+[Capturas, mediciones y ejecuciones de prueba](docs/PLATAFORMAS.md) · [Inicio en Linux](docs/plataformas/linux-inicio.png) · [Inicio en Windows](docs/inicio.png)
 
-Las pestañas usan un perfil InPrivate. Los favoritos, el buscador, las excepciones y los interruptores se guardan en `%LOCALAPPDATA%\MochiBlood\preferencias.json`. El historial de Mochi y las pestañas cerradas se mantienen en memoria. El motor administra sus propios archivos en la subcarpeta `WebView`. Las descargas elegidas por el usuario permanecen en el disco.
+## Compilar desde las fuentes
 
-En Ajustes puedes copiar una dirección sin parámetros de rastreo conocidos. Esto solo afecta a la copia. El navegador conserva la URL de la pestaña y evita limpiar enlaces que contienen campos reconocidos de autorización o firma. Revisa los enlaces antes de compartirlos.
+```bash
+git clone https://github.com/donttellmeimcute/mochi-browser.git
+cd mochi-browser
+```
 
-| Acción | Tecla |
+Cada guía incluye los comandos para compilar y probar su cliente. El código de referencia de Chromium está separado y las pruebas locales incluyen los datos necesarios.
+
+| Código | Función |
 | --- | --- |
-| Escribir una dirección | Ctrl+L |
-| Abrir, cerrar o recuperar una pestaña | Ctrl+T, Ctrl+W, Ctrl+Mayús+T |
-| Cambiar de pestaña | Ctrl+Tab, Ctrl+Mayús+Tab |
-| Volver, avanzar o ir al inicio | Alt+←, Alt+→, Alt+Inicio |
-| Recargar | Ctrl+R o F5 |
-| Guardar o ver favoritos | Ctrl+D, Ctrl+B |
-| Historial, búsqueda en la página o descargas | Ctrl+H, Ctrl+F, Ctrl+J |
-| Aumentar, reducir o restablecer el zoom | Ctrl++, Ctrl+−, Ctrl+0 |
+| [src](src/) | Núcleo Blood, API nativa, URL, sesiones, reglas y lector |
+| [platforms/apple](platforms/apple/README.md) | SwiftUI y WKWebView para Mac y iPhone |
+| [platforms/android](platforms/android/README.md) | Java, JNI y Android System WebView |
+| [platforms/linux](platforms/linux/README.md) | PyGObject, GTK 3 y WebKitGTK |
+| [desktop](docs/WINDOWS.md) | WinForms, WebView2 y scripts de protección compartidos |
+| [Flujos manuales](.github/workflows/) | Compilación y pruebas en GitHub Actions |
 
-[Vista del lector con una página local](docs/lectura.png)
-
-## Compilar el proyecto
-
-Abre PowerShell 7 x64 en la raíz del código fuente. Usa Windows con .NET Framework 4.8, `curl.exe` y `tar.exe`. Python 3.11 o superior permite ejecutar las pruebas. La primera compilación descarga herramientas con versiones y SHA-256 fijados en `tools/bootstrap.ps1` y las extrae en `..\.tools`. Puedes elegir otra carpeta con `-ToolRoot`. Los datos para las pruebas locales vienen en el ZIP de fuentes.
-
-```powershell
-.\tools\build.ps1 -Bootstrap -Check -BrowserTest
-.\out\Mochi\Mochi.exe
-```
-
-En el espacio de trabajo ya preparado puedes omitir `-Bootstrap`. El comando `-Check` compara las URL con los datos de `..\chromium` cuando existen y utiliza las copias incluidas si se compila por separado. `-BrowserTest` abre una versión de prueba con un servidor local y perfil independiente. Las pruebas con sitios públicos son voluntarias y requieren conexión. Consulta [las mediciones y los comandos](docs/PRUEBAS.md).
-
-Para medir diez aperturas del ejecutable publicado usa `python tests/startup_release.py --runs 10`. Para volver a generar el informe local con los registros incluidos y empaquetar los archivos usa `python tools/report.py`, `.\tools\desktop.ps1` y `python tools/package.py`.
-
-También hay una utilidad para procesar direcciones sin abrir el navegador.
-
-```powershell
-.\out\Mochi\cb.exe url '../gato' 'https://example.org/a/b'
-.\out\Mochi\cb.exe set 'https://example.org/' pathname '/mi página'
-.\out\Mochi\cb.exe params 'b=2&a=una+flor' sort
-.\out\Mochi\cb.exe clean 'https://example.org/?utm_medium=correo&x=1'
-```
-
-Los modos `url-batch` y `params-batch` reciben un objeto JSON por línea con `input` y, opcionalmente, `base`, `field` y `value`. `tests/wpt_url.py` y `tests/params.py` incluyen ejemplos.
-
-## Alcance
-
-Mochi es un prototipo local sin firma de distribución, servicio de sincronización ni tienda de extensiones. La carpeta de fuentes contiene el código de Mochi y los datos de prueba. El árbol de referencia de [Chromium](https://chromium.googlesource.com/chromium/src/+/9a229ebfdda7f574642c3345d5da0a75b878b589) se conserva aparte, en `..\chromium` en el espacio de trabajo original. El ejecutable utiliza el motor instalado en Windows. [Arquitectura y límites](docs/PORTING.md) · [Resultados de pruebas](docs/PRUEBAS.md) · [Licencias](THIRD_PARTY.md)
+Mochi es un proyecto independiente. Los nombres de Chromium, Brave, YouTube y Twitch identifican referencias técnicas y servicios web. Consulta los [avisos de terceros](THIRD_PARTY.md) y la [licencia](LICENSE).

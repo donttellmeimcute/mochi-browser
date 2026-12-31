@@ -1,0 +1,17 @@
+{
+  "platform": "iOS Simulator",
+  "osVersion": "18.6",
+  "deviceName": "iPhone 16 Pro",
+  "architecture": "arm64",
+  "zip_sha256": "5126670bd7b17096b36bb2cb7e87a52167f2702fb8e7ee0df687d46c61e516f1",
+  "metric": "Duration (ApplicationFirstFramePresentationResponsive)",
+  "launches_ms": [
+    2344.1,
+    2293.3,
+    2986.0,
+    2650.3,
+    2425.7
+  ],
+  "median_ms": 2425.7,
+  "mean_ms": 2539.9
+}

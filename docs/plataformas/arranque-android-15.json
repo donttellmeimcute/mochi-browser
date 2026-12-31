@@ -1,0 +1,44 @@
+[
+  {
+    "case": "install",
+    "launch_state": "COLD",
+    "total_ms": 2387,
+    "wait_ms": 2388
+  },
+  {
+    "case": "restart",
+    "launch_state": "COLD",
+    "total_ms": 1954,
+    "wait_ms": 1956
+  },
+  {
+    "case": "return",
+    "launch_state": "HOT",
+    "total_ms": 380,
+    "wait_ms": 382
+  },
+  {
+    "case": "return",
+    "launch_state": "HOT",
+    "total_ms": 113,
+    "wait_ms": 114
+  },
+  {
+    "case": "return",
+    "launch_state": "HOT",
+    "total_ms": 105,
+    "wait_ms": 122
+  },
+  {
+    "case": "restart",
+    "launch_state": "COLD",
+    "total_ms": 1441,
+    "wait_ms": 1443
+  },
+  {
+    "case": "restart",
+    "launch_state": "COLD",
+    "total_ms": 1454,
+    "wait_ms": 1498
+  }
+]

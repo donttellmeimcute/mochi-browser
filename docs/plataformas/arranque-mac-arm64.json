@@ -1,0 +1,13 @@
+{
+  "first_window_ms": 1894.3,
+  "median_restart_ms": 285.5,
+  "restart_windows_ms": [
+    285.5,
+    201.3,
+    230.1,
+    248.1,
+    333.1,
+    374.7,
+    425
+  ]
+}

@@ -15,8 +15,10 @@ ffmpeg -f lavfi -i 'testsrc2=size=160x90:rate=12:duration=2' -an \
   -flags:v +bitexact -threads 1 tests/portable/clip.mp4
 ```
 
-- En Apple, `platforms/apple/test.sh` abre una aplicación de depuración y ejecuta el escenario local. La variante de distribución no incluye `--local-test`.
+- En Apple, `platforms/apple/test.sh` abre una aplicación de depuración y ejecuta el escenario local. La variante de distribución no incluye `--local-test`. El [flujo de Mac Intel](../../.github/workflows/mac-intel.yml) reutiliza el ZIP universal para medir ocho aperturas del ejecutable y comprueba el proyecto con el cliente de depuración.
+- En el [flujo de iPhone](../../.github/workflows/iphone-test.yml), `platforms/apple/test-delivered.sh` compila el ejecutable de pruebas de XCTest, reemplaza la aplicación recién construida por la del ZIP del simulador y ejecuta las [pruebas de interfaz y arranque](ReleaseTests.swift) sobre esa copia. Las dos pruebas de descargas de Apple reciben el número de una ejecución correcta de `apple.yml` en la rama principal.
 - En Android, `platforms/android/test.sh` usa una máquina virtual de prueba. `android_ui.py` recorre la interfaz del APK firmado con accesibilidad y acciones de Android Debug Bridge.
 - En Linux, `webkit_smoke.py` comprueba la recepción en el servidor y `linux_ui.py` ejecuta la interfaz completa con un perfil desechable. `linux_startup.py` mide el primer dibujo de la ventana y la activación de todas las reglas en ocho procesos consecutivos.
+- En la [prueba de instalación de Linux](../../.github/workflows/linux-test.yml), el parámetro `source_run` indica la ejecución de `linux.yml` que empaquetó la aplicación. En las máquinas de prueba desechables se instala el paquete Debian, se comprueba el archivo de escritorio y se arranca el navegador desde una carpeta de trabajo distinta. Tras quitar el paquete, el mismo escenario abre la versión portátil desde una ruta con espacios y caracteres acentuados. [El lanzador de prueba](linux_launch.py) comprueba el título de la ventana y las peticiones al servidor local.
 
 Los flujos de GitHub se ejecutan manualmente. Las capturas muestran solo la interfaz y páginas sintéticas del escenario.

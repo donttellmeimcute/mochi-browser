@@ -1,0 +1,40 @@
+{
+  "first_launch": {
+    "first_paint_ms": 236.9,
+    "rules_ready_ms": 3652.7
+  },
+  "restarts": [
+    {
+      "first_paint_ms": 228.8,
+      "rules_ready_ms": 238.5
+    },
+    {
+      "first_paint_ms": 236.4,
+      "rules_ready_ms": 246.9
+    },
+    {
+      "first_paint_ms": 233.9,
+      "rules_ready_ms": 243.2
+    },
+    {
+      "first_paint_ms": 231.2,
+      "rules_ready_ms": 239.6
+    },
+    {
+      "first_paint_ms": 239.7,
+      "rules_ready_ms": 247.8
+    },
+    {
+      "first_paint_ms": 232.7,
+      "rules_ready_ms": 242.2
+    },
+    {
+      "first_paint_ms": 241.1,
+      "rules_ready_ms": 250.3
+    }
+  ],
+  "median_restart_ms": {
+    "first_paint_ms": 233.9,
+    "rules_ready_ms": 243.2
+  }
+}
