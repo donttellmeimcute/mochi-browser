@@ -24,6 +24,11 @@ final class ReleaseTests: XCTestCase {
         app.buttons["Ir"].firstMatch.tap()
         XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout:30))
         XCTAssertTrue(app.webViews.staticTexts["Filtro activo"].firstMatch.waitForExistence(timeout:30))
+        let graphics = app.webViews.links["Comprobar Canvas"].firstMatch
+        XCTAssertTrue(graphics.waitForExistence(timeout:10))
+        graphics.tap()
+        XCTAssertTrue(app.webViews.staticTexts["Canvas separado por origen"].firstMatch.waitForExistence(timeout:30))
+        print("PASS Canvas: stable reads, crop, reload and distinct local origins")
         app.buttons["Protección"].firstMatch.tap()
         XCTAssertTrue(app.switches.firstMatch.waitForExistence(timeout:10))
         print("PASS delivered iPhone app: home, controls, WebKit, script and pixel filter")

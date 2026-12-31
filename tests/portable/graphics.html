@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; frame-src http://localhost:18756; style-src 'unsafe-inline'">
+<title>Prueba local de Canvas</title>
+<style>body{margin:10%;font:18px system-ui;color:#572f40;background:#fff6f9}</style>
+<p id="result">Comprobando las lecturas</p>
+<script>
+"use strict";
+// Fixed opaque colour. Only differences from the known input are compared.
+// No text rendering, hardware properties, network requests or persistent IDs.
+function sample() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const ctx = c.getContext("2d", {willReadFrequently:true});
+  ctx.fillStyle = "rgb(180,80,100)";
+  ctx.fillRect(0,0,64,64);
+  const pixels = ctx.getImageData(0,0,64,64).data;
+  const again = ctx.getImageData(0,0,64,64).data;
+  const crop = ctx.getImageData(9,7,32,30).data;
+  const expected = [180,80,100,255];
+  let changed = 0, pattern = 0;
+  for (let i=0;i<pixels.length;i++) {
+    if (pixels[i] !== again[i]) throw Error("lectura");
+    const bit = pixels[i] ^ expected[i%4];
+    if (bit > 1 || (i%4 === 3 && bit)) throw Error("color");
+    changed += bit;
+    pattern = (Math.imul(pattern,31) + bit) | 0;
+  }
+  for (let y=0;y<30;y++) for (let j=0;j<32*4;j++) {
+    if (crop[32*4*y+j] !== pixels[((y+7)*64+9)*4+j]) throw Error("recorte");
+  }
+  if (changed < 100 || changed > 1100) throw Error("variación");
+  return pattern;
+}
+
+function run() {
+  const primary = "http://127.0.0.1:18756";
+  const other = "http://localhost:18756";
+  const status = document.getElementById("result");
+  const done = message => { document.title = message; status.textContent = message; };
+  if (location.origin === other && window.parent !== window) {
+    window.parent.postMessage({fixture:"mochi-colour", value:sample()},primary);
+    return;
+  }
+  if (location.origin !== primary || window.parent !== window) return;
+  const value = sample();
+  const key = "mochi-local-colour";
+  if (location.search !== "?reload") {
+    sessionStorage.setItem(key,String(value));
+    location.replace("/graphics?reload");
+    return;
+  }
+  const previous = sessionStorage.getItem(key);
+  sessionStorage.removeItem(key);
+  if (previous !== String(value)) throw Error("recarga");
+  const frame = document.createElement("iframe");
+  frame.hidden = true;
+  const timeout = setTimeout(() => done("Falta el segundo origen"),12000);
+  window.addEventListener("message", function result(e) {
+    if (e.source !== frame.contentWindow || e.origin !== other ||
+        e.data?.fixture !== "mochi-colour" || !Number.isInteger(e.data.value)) return;
+    window.removeEventListener("message",result);
+    clearTimeout(timeout);
+    frame.remove();
+    done(e.data.value !== value ? "Canvas separado por origen" : "Dos orígenes iguales");
+  });
+  frame.src = other + "/graphics";
+  document.body.appendChild(frame);
+}
+try { run(); } catch (e) {
+  document.getElementById("result").textContent = "Revisar Canvas · " + e.message;
+}
+</script>
+</html>

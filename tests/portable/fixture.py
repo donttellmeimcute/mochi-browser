@@ -83,7 +83,9 @@ class Handler(BaseHTTPRequestHandler):
         if name == "/video/clip.mp4":
             self.clip()
             return
-        if name == "/meter":
+        if name == "/graphics":
+            content, data = "text/html; charset=utf-8", Path(__file__).with_name("graphics.html").read_bytes()
+        elif name == "/meter":
             # Request resources from JS explicitly to separate parser preloading
             # from a single attempt and from an intentional retry of one placement.
             page = f"""<!doctype html><html lang="es"><meta charset="utf-8">
@@ -174,6 +176,10 @@ class Handler(BaseHTTPRequestHandler):
               document.body.appendChild(result);
               const meter = document.createElement('a');
               meter.href='/meter'; meter.textContent='Contar solicitudes'; document.body.appendChild(meter);
+              const check = document.createElement('p');
+              const graphics = document.createElement('a');
+              graphics.href='/graphics'; graphics.textContent='Comprobar Canvas';
+              check.appendChild(graphics); document.body.appendChild(check);
             }})</script></html>"""
             content, data = "text/html; charset=utf-8", page.encode()
         elif name in table:
