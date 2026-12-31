@@ -58,27 +58,40 @@ struct Wallpaper: NSViewRepresentable {
     func updateNSView(_ view: CheckView,context: Context) {}
 }
 #else
-struct Wallpaper: View {
-    var body: some View {
-        Canvas { ctx,size in
-            let pink = Color(red:1,green:0.68,blue:0.79).opacity(0.15)
-            ctx.fill(Path(CGRect(origin:.zero,size:size)),with:.color(milk))
-            for i in stride(from:CGFloat(0),to:max(size.width,size.height),by:40) {
-                ctx.fill(Path(CGRect(x:i,y:0,width:20,height:size.height)),with:.color(pink))
-                ctx.fill(Path(CGRect(x:0,y:i,width:size.width,height:20)),with:.color(pink))
+// The background only changes size on layout. UIKit retains the bitmap
+// across text entry and filter updates, and redraws it after rotation.
+private final class PhoneChecks: UIView {
+    override func draw(_ rect: CGRect) {
+        guard let ctx = UIGraphicsGetCurrentContext() else { return }
+        let cream = UIColor(red:1,green:0.973,blue:0.985,alpha:1).cgColor
+        let w = bounds.width, h = bounds.height
+        ctx.setFillColor(cream)
+        ctx.fill(rect)
+        ctx.setFillColor(UIColor(red:1,green:0.68,blue:0.79,alpha:0.15).cgColor)
+        for x in stride(from:CGFloat(0),to:w,by:40) { ctx.fill(CGRect(x:x,y:0,width:20,height:h)) }
+        for y in stride(from:CGFloat(0),to:h,by:40) { ctx.fill(CGRect(x:0,y:y,width:w,height:20)) }
+        ctx.setFillColor(cream)
+        let r = min(h/3.5,w/4)
+        for corner in [CGFloat(0),w] {
+            for j in 0..<5 {
+                let x = corner + (corner == 0 ? 1 : -1) * CGFloat(j) * r * 0.77
+                let y = h + r * (0.39 + CGFloat(j)*0.13)
+                ctx.fillEllipse(in:CGRect(x:x-r,y:y-r,width:r*2,height:r*2))
             }
-            for corner in [CGFloat(0),size.width] {
-                let r=min(size.height/3.5,size.width/4)
-                for j in 0..<5 {
-                    let x=corner+(corner==0 ? 1 : -1)*CGFloat(j)*r*0.77
-                    let y=size.height + r*(0.39+CGFloat(j)*0.13)
-                    ctx.fill(Path(ellipseIn:CGRect(x:x-r,y:y-r,width:r*2,height:r*2)),with:.color(milk))
-                }
-            }
-        }.accessibilityHidden(true)
+        }
     }
 }
 
+struct Wallpaper: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView {
+        let view = PhoneChecks()
+        view.isOpaque = true
+        view.contentMode = .redraw
+        view.isUserInteractionEnabled = false
+        return view
+    }
+    func updateUIView(_ view: UIView,context: Context) {}
+}
 #endif
 
 struct Brand: View {

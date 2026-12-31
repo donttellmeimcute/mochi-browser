@@ -36,6 +36,11 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
     private var pending = [UInt64:Command]()
     private var selectedRules = [WKContentRuleList]()
     private var generation = 0
+    private var acceptedCount = 0
+    private var nextProgressUpdate: CFAbsoluteTime = 0
+    #if os(iOS)
+    private var firstFrame: CADisplayLink?
+    #endif
     private var toastID = 0
     private var recentSites = [UInt64:String]()
     private var observers = [UInt64:NSKeyValueObservation]()
@@ -121,8 +126,28 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
     }
 
     func prepareIfNeeded() {
-        // The native home is usable while WebKit opens its rule cache. Network
-        // actions still pass through the pending queue until all groups are ready.
+        // Let the interactive home render before touching WebKit. Navigation
+        // still goes through the pending queue until all rules are installed.
+        guard generation == 0, engine != nil else { return }
+        #if os(iOS)
+        guard firstFrame == nil else { return }
+        let link = CADisplayLink(target: self, selector: #selector(homePresented(_:)))
+        firstFrame = link
+        link.add(to: .main, forMode: .common)
+        #else
+        scheduleRules()
+        #endif
+    }
+
+    #if os(iOS)
+    @objc private func homePresented(_ link: CADisplayLink) {
+        link.invalidate()
+        firstFrame = nil
+        scheduleRules()
+    }
+    #endif
+
+    private func scheduleRules() {
         DispatchQueue.main.async { [weak self] in
             guard let self, self.generation == 0, let prefs = self.reply?.state.prefs else { return }
             self.compileRules(prefs)
@@ -137,10 +162,12 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         guard let engine else { return }
         generation += 1
         let groups = engine.groups.filter { $0.kind == "ads" ? prefs.ads : prefs.trackers }
-        ready = false
-        filterError = false
+        if ready { ready = false }
+        if filterError { filterError = false }
         total = groups.reduce(0) { $0 + $1.count }
-        installed = 0
+        acceptedCount = 0
+        nextProgressUpdate = CFAbsoluteTimeGetCurrent() + 0.1
+        if installed != 0 { installed = 0 }
         loadNext(groups,index:0,rules:[],strict:prefs.aggressive,ticket:generation)
     }
 
@@ -164,11 +191,19 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         func accept(_ filter: WKContentRuleList?) {
             guard self.generation == ticket else { return }
             guard let filter else {
+                self.installed = self.acceptedCount
                 self.filterError = true
                 self.notify(BrowserError.filters.localizedDescription)
                 return
             }
-            self.installed += group.count
+            // Reading all cached lists in a burst shouldn't invalidate the
+            // complete SwiftUI view hierarchy once per list.
+            self.acceptedCount += group.count
+            let now = CFAbsoluteTimeGetCurrent()
+            if index + 1 == groups.count || now >= self.nextProgressUpdate {
+                self.installed = self.acceptedCount
+                self.nextProgressUpdate = now + 0.1
+            }
             self.loadNext(groups,index:index+1,rules:rules+[filter],strict:strict,ticket:ticket)
         }
         store.lookUpContentRuleList(forIdentifier:key) { [weak self] rule,_ in
