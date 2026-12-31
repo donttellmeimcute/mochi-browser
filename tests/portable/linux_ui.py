@@ -33,11 +33,17 @@ class Scenario:
         self.start = time.monotonic()
         self.app = Browser(self.home/"profile", self.home/"cache")
         self.actions = self.check()
+        # PyGObject otherwise only logs exceptions from event handlers.
+        def failed(exc_type, value, stack):
+            traceback.print_exception(exc_type, value, stack)
+            self.failed=True
+            Gtk.main_quit()
+        sys.excepthook=failed
         GLib.timeout_add(120,self.step)
 
     def step(self):
         try:
-            if time.monotonic()-self.start>180:
+            if time.monotonic()-self.start>65:
                 raise TimeoutError("The UI scenario did not finish")
             next(self.actions)
             return True
@@ -65,6 +71,7 @@ class Scenario:
         app.search.set_text(self.server)
         app.search.emit("activate")
         yield
+        print("Waiting for first load",flush=True)
         while app.tab["loading"]:
             if app.filters.error:
                 raise ValueError(app.filters.error)
@@ -85,12 +92,14 @@ class Scenario:
         assert app.prefs["paused"]==[]
         app.send("panel")
         while app.tab["loading"]: yield
+        print("Opening reader",flush=True)
         app.send("read")
         while app.sheet["name"]!="reader": yield
         assert any("Prueba" in b["text"] for b in app.article)
         self.snap("lectura")
         app.send("close")
         assert app.active==1
+        print("Reopening tab",flush=True)
         app.send("restore")
         while app.tab["loading"]: yield
         assert app.active==3 and app.tab["address"]==self.server

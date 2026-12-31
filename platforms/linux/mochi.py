@@ -433,7 +433,7 @@ class Browser(Gtk.Window):
         web.connect("decide-policy",self.policy,ident)
         web.connect("permission-request",lambda v,req:req.deny() or True)
         web.connect("web-process-terminated",lambda v,reason:self.send("finish","El proceso de la página terminó.",ident))
-        web.get_settings().set_enable_javascript_can_open_windows_automatically(False)
+        web.get_settings().set_javascript_can_open_windows_automatically(False)
         self.stack.add_named(web,"tab"+str(ident))
         web.show_all()
         return web
