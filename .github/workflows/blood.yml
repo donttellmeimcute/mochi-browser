@@ -36,7 +36,7 @@ jobs:
           bash tools/native.sh linux-x64
           python3 tests/core_api.py --dll build/native/linux-x64/libmochi_core.so
       - name: Android
-        if: runner.os == 'Linux' && !cancelled()
+        if: runner.os == 'Linux' && success()
         run: bash tools/native.sh android-arm64
       - name: macOS
         if: runner.os == 'macOS'
@@ -45,7 +45,7 @@ jobs:
           python3 tests/core_api.py --dll build/native/macos-arm64/libmochi_core.dylib
           bash tools/native.sh macos-x64
       - name: iOS
-        if: runner.os == 'macOS' && !cancelled()
+        if: runner.os == 'macOS' && success()
         run: |
           bash tools/native.sh ios-arm64
           bash tools/native.sh ios-sim-arm64

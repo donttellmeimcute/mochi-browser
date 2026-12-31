@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install only inside a user-selected or local cache. Print the bin directory.
+# Unix archives store the compiler beside std-store/. Print that directory.
 set -euo pipefail
 version=0.0.28
 case "$(uname -s)-$(uname -m)" in
@@ -11,14 +11,14 @@ esac
 base="${MOCHI_TOOL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/mochi}"
 folder="$base/blood-$version-$target"
 mkdir -p "$folder"
-if [[ ! -x "$folder/bin/blood" ]]; then
+if [[ ! -x "$folder/blood" || ! -d "$folder/std-store" ]]; then
   artifact="blood-$version-$target.tar.gz"
   curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 \
     "https://github.com/anomalyco/blood/releases/download/v$version/$artifact" -o "$folder/$artifact"
   (cd "$folder" && echo "$sha  $artifact" | shasum -a 256 -c - >&2)
   tar -xzf "$folder/$artifact" -C "$folder"
 fi
-compiler=$(find "$folder" -type f -path '*/bin/blood' -print -quit)
-test -n "$compiler"
+compiler="$folder/blood"
+test -x "$compiler"
 "$compiler" --version >&2
 dirname "$compiler"
