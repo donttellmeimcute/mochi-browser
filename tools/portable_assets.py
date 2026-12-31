@@ -105,6 +105,15 @@ def write_filters(out):
     print(f"WebKit: {sum(entry['count'] for entry in manifest)} rules in {len(manifest)} groups.")
 
 
+def android_network_list(content):
+    # Match only the cosmetic syntax that Index.add in src/filter/rules.blood
+    # rejects unconditionally. Keep comments, licence notices, network
+    # exceptions and the exact order and bytes of surviving rules.
+    markers = (b"##", b"#@#", b"#?#", b"#$#", b"#%#", b"#@?#", b"#@$#")
+    return b"\n".join(line for line in content.split(b"\n")
+                      if line.lstrip().startswith(b"!") or not any(m in line for m in markers))
+
+
 def assets(out, android=False):
     out.mkdir(parents=True, exist_ok=True)
     if not android:  # Android packages both images once as native drawables.
@@ -117,7 +126,8 @@ def assets(out, android=False):
     shutil.copyfile(LISTS/"suffixes.dat",out/"suffixes.dat")
     if android:
         for name in ("easylist","easyprivacy","mochi-ads","mochi-privacy"):
-            shutil.copyfile(LISTS/(name+".txt"),out/(name+".txt"))
+            filename = name + ".txt"
+            (out / filename).write_bytes(android_network_list((LISTS / filename).read_bytes()))
     else:
         write_filters(out)
     licenses = out/"licenses"
@@ -130,6 +140,8 @@ def assets(out, android=False):
                    "https://creativecommons.org/licenses/by-sa/3.0/\n"
                    "Los clientes WebKit usan un subconjunto convertido a reglas declarativas.\n"
                    "https://github.com/donttellmeimcute/mochi-browser\n")
+    if android:
+        attribution += "En Android se omiten las reglas visuales incompatibles con el filtro de red.\n"
     for name in ("easylist","easyprivacy"):
         with (LISTS/(name+".txt")).open(encoding="utf8") as f:
             attribution += "\n"+"".join(next(f) for _ in range(6))

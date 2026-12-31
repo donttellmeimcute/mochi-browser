@@ -229,15 +229,6 @@ public final class BrowserActivity extends Activity {
         star = tool(top,Icon.STAR,"Guardar favorito",false,() -> send("star"));
         star.setVisibility(View.GONE);
         root.addView(top,FILL,WRAP);
-        finder = line(this,false);
-        finder.setPadding(d(14),0,d(4),0);
-        find = input("Buscar en la página","Texto a buscar",this::findText);
-        finder.addView(find,grow(d(46)));
-        tool(finder,Icon.BACK,"Anterior",false,() -> findNext(false));
-        tool(finder,Icon.FORWARD,"Siguiente",false,() -> findNext(true));
-        tool(finder,Icon.CLOSE,"Cerrar búsqueda",false,this::hideFinder);
-        finder.setVisibility(View.GONE);
-        root.addView(finder,FILL,WRAP);
         frame = new FrameLayout(this);
         root.addView(frame,new LinearLayout.LayoutParams(FILL,0,1));
         home = createHome();
@@ -269,14 +260,6 @@ public final class BrowserActivity extends Activity {
         wallpaper.setPadding(d(15),d(18),d(15),d(18));
         LinearLayout column = line(this,true);
         wallpaper.addView(column,FILL,WRAP);
-        wallpaper.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
-            int width = Math.min(r-l-d(30), d(446));
-            if (width > 0 && column.getLayoutParams().width != width) {
-                ViewGroup.LayoutParams p = column.getLayoutParams();
-                p.width = width;
-                column.setLayoutParams(p);
-            }
-        });
         ImageView mascot = new ImageView(this);
         mascot.setImageResource(R.drawable.mascot);
         mascot.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -430,11 +413,7 @@ public final class BrowserActivity extends Activity {
             case "reload": page.reload(); break;
             case "read": page.read(); break;
             case "zoom": page.view.getSettings().setTextZoom(tab.optInt("zoom",100)); break;
-            case "find":
-                finder.setVisibility(View.VISIBLE);
-                find.requestFocus();
-                find.post(() -> getSystemService(InputMethodManager.class).showSoftInput(find,0));
-                break;
+            case "find": showFinder(); break;
         }
     }
 
@@ -495,6 +474,26 @@ public final class BrowserActivity extends Activity {
         event("finish","El proceso de la página se cerró.",id,true);
     }
 
+    // A fresh tab has no content to search. Prepare these controls once,
+    // when the first web page requests Find, above the content frame.
+    private void showFinder() {
+        if (finder == null) {
+            finder = line(this,false);
+            finder.setPadding(d(14),0,d(4),0);
+            find = input("Buscar en la página","Texto a buscar",this::findText);
+            finder.addView(find,grow(d(46)));
+            tool(finder,Icon.BACK,"Anterior",false,() -> findNext(false));
+            tool(finder,Icon.FORWARD,"Siguiente",false,() -> findNext(true));
+            tool(finder,Icon.CLOSE,"Cerrar búsqueda",false,this::hideFinder);
+            root.addView(finder,root.indexOfChild(frame),new LinearLayout.LayoutParams(FILL,WRAP));
+        }
+        finder.setVisibility(View.VISIBLE);
+        find.requestFocus();
+        find.post(() -> {
+            if (!closed && find.hasFocus()) getSystemService(InputMethodManager.class).showSoftInput(find,0);
+        });
+    }
+
     private void findText(String query) {
         Page page = pages.get(active());
         if (page != null) page.view.findAllAsync(query);
@@ -505,7 +504,7 @@ public final class BrowserActivity extends Activity {
         if (page != null) page.view.findNext(next);
     }
     private void hideFinder() {
-        if (finder.getVisibility() != View.VISIBLE) return;
+        if (finder == null || finder.getVisibility() != View.VISIBLE) return;
         finder.setVisibility(View.GONE);
         find.setText("");
         Page page = pages.get(active());
@@ -726,7 +725,7 @@ public final class BrowserActivity extends Activity {
     private void goBack() {
         if (cinema != null) { exitFullscreen(); return; }
         if (dialog != null) { closePanel(); return; }
-        if (finder.getVisibility() == View.VISIBLE) { hideFinder(); return; }
+        if (finder != null && finder.getVisibility() == View.VISIBLE) { hideFinder(); return; }
         if (tab == null) { finish(); return; }
         if (tab.optBoolean("back") || (tab.optBoolean("home") && !tab.optString("address").isEmpty())) send("back");
         else if (!tab.optBoolean("home")) send("home");

@@ -83,7 +83,20 @@ class Handler(BaseHTTPRequestHandler):
         if name == "/video/clip.mp4":
             self.clip()
             return
-        if name == "/graphics":
+        if name == "/to-meter":
+            self.send_response(302)
+            self.send_header("Location", f"http://localhost:{self.server.server_port}/meter")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if name == "/redirect-test":
+            page = """<!doctype html><html lang="es"><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width,initial-scale=1">
+            <title>Salto entre sitios</title>
+            <p style="margin:15%;font:18px system-ui"><a href="/to-meter">Cambiar de sitio</a></p></html>"""
+            content, data = "text/html; charset=utf-8", page.encode()
+        elif name == "/graphics":
             content, data = "text/html; charset=utf-8", Path(__file__).with_name("graphics.html").read_bytes()
         elif name == "/meter":
             # Request resources from JS explicitly to separate parser preloading
