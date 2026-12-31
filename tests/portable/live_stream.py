@@ -41,6 +41,7 @@ class Feed:
         self.lock = threading.Lock()
         self.playlists = set()
         self.segments = set()
+        self.result = None
 
     def playlist(self, now):
         if self.started is None:
@@ -95,6 +96,8 @@ class Feed:
                   and snapshot["leaks"]==0 and snapshot["control"]>0
                   and measured["played_ms"]>=4500 and min(measured["red"],measured["green"])>=8)
             snapshot["player"] = "hls.js" if self.library else "native"
+            if ok:
+                self.result = snapshot
             print("HLS",json.dumps(snapshot),flush=True)
             payload = json.dumps({"ok":ok}).encode()
             kind = "application/json"

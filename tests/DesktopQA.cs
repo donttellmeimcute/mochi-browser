@@ -37,7 +37,7 @@ namespace Mochi {
 
     internal sealed partial class BrowserWindow {
         static string folder, site;
-        static bool finishing, relaunch, startup, youtube, twitch;
+        static bool finishing, relaunch, startup, youtube, twitch, localLive;
         static long started;
         static readonly Dictionary<string, long> timings = new Dictionary<string, long>();
         static void Measure(string stage) {
@@ -50,6 +50,7 @@ namespace Mochi {
             site = "http://127.0.0.1:" + Int32.Parse(args[1]);
             relaunch = args.Length > 2 && args[2] == "relaunch";
             youtube = args.Length > 2 && args[2] == "youtube";
+            localLive = args.Length > 2 && args[2] == "local-hls";
             twitch = args.Length > 2 && (args[2] == "twitch" || args[2] == "directory");
             if (twitch) {
                 directoryTest = args[2] == "directory";
@@ -113,6 +114,20 @@ namespace Mochi {
         }
         async void RunTests() {
             try {
+                if (localLive) {
+                    toolbar.address.Text = site + "/player";
+                    toolbar.Submit(toolbar.address);
+                    await WaitForPage("Prueba multimedia");
+                    var web = pages[current.active].Web;
+                    Require(web.Profile.IsInPrivateModeEnabled,"local HLS uses private storage");
+                    await web.ExecuteScriptAsync("document.getElementById('go').click(); true");
+                    await Until(() => current.Current.title == "Vídeo activo","moving HLS playlist",35);
+                    Require(current.Current.ads>0 && current.Current.trackers>0,"HLS ad and tracker blocked");
+                    Log("HLS PASSED");
+                    finishing = true;
+                    Close();
+                    return;
+                }
                 if (youtube || twitch) {
                     if (youtube) await TestYouTube();
                     else if (directoryTest) await TestDirectory();

@@ -33,6 +33,10 @@ Con Ctrl+L puedes escribir una dirección. Ctrl+T y Ctrl+W abren y cierran pesta
 - Las listas locales se compilan en la primera apertura y se reutilizan desde `$XDG_CACHE_HOME/mochi-browser/rules/`, normalmente en `~/.cache/`. Puedes escribir una dirección mientras se preparan. La navegación espera a que terminen.
 - Las descargas guardadas con el selector de archivos permanecen en disco. Los formatos de vídeo disponibles dependen de los códecs multimedia de la distribución.
 
+## Vídeo en directo
+
+En Ubuntu 24.04, la prueba de un directo con [HLS.js](https://github.com/video-dev/hls.js) y Media Source Extensions funcionó con el filtro activo en ambas arquitecturas. Una página que asignaba la misma lista `.m3u8` directamente al elemento de vídeo devolvió `NotSupportedError`. [WebKit desactiva la reproducción HLS nativa de GStreamer por defecto](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/platform/graphics/gstreamer/GStreamerCommon.cpp#L518-L537). Para estos directos usa el reproductor web ofrecido por el sitio. La prueba local conserva las preferencias del motor y no instala HLS.js en el navegador. Consulta el [procedimiento de prueba](../../tests/portable/README.md#directo-hls-de-prueba).
+
 ## Compilar y comprobar
 
 Con las dependencias de ejecución instaladas, ejecuta los siguientes comandos en la raíz de una copia del repositorio en Ubuntu 24.04.

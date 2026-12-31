@@ -27,9 +27,11 @@ Los flujos de GitHub se ejecutan manualmente. Las capturas muestran solo la inte
 
 ## Directo HLS de prueba
 
-El [flujo de HLS](../../.github/workflows/live-test.yml) usa los archivos públicos de la versión 0.2.0 y comprueba su suma SHA-256 antes de ejecutar las pruebas. En Android instala el APK. En Linux extrae el paquete portátil. En Apple compila el cliente de depuración del ZIP de Xcode para poder controlar las páginas desde la aplicación.
+El [flujo de HLS](../../.github/workflows/live-test.yml) usa los archivos públicos de la versión 0.2.0 y comprueba su suma SHA-256 antes de ejecutar las pruebas. En Android instala el APK en emuladores de Android 11, 14 y 15. En Linux extrae los paquetes portátiles de x86-64 y ARM64. En Apple compila el cliente de depuración del ZIP de Xcode para poder controlar las páginas desde la aplicación. El parámetro `target` permite seleccionar una sola plataforma. La opción `apple-26` comprueba macOS 26 e iOS 26 en el mismo equipo de pruebas.
 
 [El generador](live_stream.py) usa FFmpeg para repetir sin recodificar el MP4 local y dividirlo en 48 segmentos MPEG-TS de dos segundos. Desde que se pide la primera lista, el servidor ofrece los cinco segmentos de una ventana que avanza cada dos segundos. El número de secuencia aumenta y la lista no marca el final de la emisión. No se necesita una cuenta ni se contacta con un servicio de vídeo.
+
+Hay dos formas de reproducir exactamente la misma señal. Mac e iPhone usan la reproducción HLS nativa del elemento de vídeo. En Linux, Android y Windows la página de prueba usa [HLS.js](https://github.com/video-dev/hls.js) con Media Source Extensions. El [preparador](hls_player.py) comprueba la integridad del paquete 1.7.5, extrae solo el reproductor y su licencia en la carpeta de pruebas y verifica el script antes de servirlo. Los paquetes del navegador no incluyen HLS.js. La prueba funciona sin red externa una vez preparados los recursos.
 
 [La página](live.html) controla el avance desde el primer instante de reproducción. Descarta la posición inicial en el directo y saltos de 1,25 segundos o más. Para que el caso pase deben cumplirse estas condiciones a la vez.
 
@@ -43,9 +45,25 @@ Para repetirlo en una máquina de pruebas, parte de la instalación local descri
 python3 tests/portable/test_live.py
 export MOCHI_STREAM_DIR="$(mktemp -d)"
 python3 tests/portable/live_stream.py
+# Solo para el escenario con Media Source Extensions
+python3 tests/portable/hls_player.py
 python3 tests/portable/fixture.py
 ```
 
 Abre `http://127.0.0.1:18756/player` en el navegador de prueba de esa máquina y pulsa **Reproducir prueba**. Comprueba el mensaje **Vídeo activo** y la línea `HLS` en el servidor. Termina con Ctrl+C. Para probar automáticamente la interfaz usa los comandos del flujo de GitHub en vez de iniciar el servidor manualmente.
 
-El escenario usa HLS nativo con un único nivel de calidad. Quedan fuera de la prueba los cambios de tasa de bits, DRM, publicidad insertada en los segmentos y el reproductor de Twitch.
+Para probar la reproducción nativa, omite el paso de `hls_player.py` y usa una carpeta nueva sin `hls.min.js`. El escenario usa un único nivel de calidad. Quedan fuera de la prueba los cambios de tasa de bits, DRM, publicidad insertada en los segmentos y el reproductor de Twitch.
+
+### Windows
+
+Con el núcleo y los archivos de desarrollo preparados según la [guía de Windows](../../docs/WINDOWS.md), instala FFmpeg en la ruta de búsqueda y abre PowerShell en la raíz del repositorio.
+
+```powershell
+.\tools\desktop.ps1 -QA -Out build/qa-stream
+$env:MOCHI_STREAM_DIR = Join-Path (Get-Location) ("build/señal-" + [guid]::NewGuid())
+python tests/portable/live_stream.py
+python tests/portable/hls_player.py
+python tests/portable/windows_hls.py build/qa-stream/MochiQA.exe
+```
+
+El [controlador de Windows](windows_hls.py) inicia un servidor temporal en la interfaz local y un perfil de prueba separado. Comprueba los contadores de bloqueo de Blood y guarda los datos en `build/mochi-hls-*/hls.json`. El comando de prueba solo está disponible en `MochiQA.exe`.
