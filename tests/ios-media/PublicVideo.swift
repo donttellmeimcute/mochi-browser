@@ -27,6 +27,13 @@ private struct Observation: Encodable {
     var currentSamples = 0
     var edgeUpdates = 0
     var edgeAdvance = 0.0
+    var leadProgress = 0.0
+    var timeToSignal = -1.0
+    var liveSeconds = 0.0
+    var liveProgress = 0.0
+    var liveFrameUpdates = 0
+    var liveSignals = 0
+    var jumps = 0
     var width = 0
     var live = false
     var ended = false
@@ -59,10 +66,13 @@ extension Browser {
         var previous: Date?
         var firstFrame: Date?
         var lastAdvance: Date?
-        while Date().timeIntervalSince(start) < (expected ?? 30) + 65 {
+        var confirmed: Date?
+        var lastPresented = 0
+        var lastDecoded = 0
+        while Date().timeIntervalSince(start) < (expected ?? 70) + 65 {
             try? await Task.sleep(nanoseconds:yt ? 390_000_000 : 880_000_000)
             guard current?.id == tab, ready, !filterError else { row.result = "sessionChanged"; break }
-            if let origin = firstFrame, Date().timeIntervalSince(origin) > (expected ?? 30) + 25 { break }
+            if let origin = firstFrame, Date().timeIntervalSince(origin) > (expected ?? 70) + 25 { break }
             if firstFrame == nil && Date().timeIntervalSince(start) > 42 { break }
             guard let view = activePage, view.configuration.websiteDataStore.isPersistent == false else {
                 if current?.error.isEmpty == false { row.result = "loadError"; break }
@@ -87,6 +97,7 @@ extension Browser {
             guard reading.outcome == "player" else { continue }
             requested = true
             row.videoSamples += 1
+            var movingEdge = false
             if reading.live { row.labelSamples += 1 }
             if reading.indefinite && reading.width > 0 {
                 row.indefiniteSamples += 1
@@ -95,14 +106,26 @@ extension Browser {
                     if firstEdge == nil { firstEdge = reading.edge }
                     if let previousEdge, reading.edge > previousEdge + 0.25 {
                         row.edgeUpdates += 1
+                        movingEdge = true
                     }
                     previousEdge = reading.edge
                     row.edgeAdvance = max(0, reading.edge - (firstEdge ?? reading.edge))
                 }
             }
             let sliding = row.edgeUpdates >= 2 && row.edgeAdvance >= 12 && row.edgeAdvance <= 50
-            row.live = !yt && (row.labelSamples >= 2 ||
-                (row.indefiniteSamples >= 10 && (sliding || row.currentSamples >= 10)))
+            let signalled = reading.live || reading.currentBroadcast || movingEdge
+            if !yt && signalled && row.timeToSignal < 0 { row.timeToSignal = row.progress }
+            let evidence = row.labelSamples >= 2 ||
+                (row.indefiniteSamples >= 10 && (sliding || row.currentSamples >= 10))
+            if let confirmed {
+                row.liveSeconds = now.timeIntervalSince(confirmed)
+                if signalled { row.liveSignals += 1 }
+                if reading.frames > lastDecoded || reading.presented > lastPresented {
+                    row.liveFrameUpdates += 1
+                }
+            }
+            lastDecoded = reading.frames
+            lastPresented = reading.presented
             row.ended = reading.ended
             row.frames = max(row.frames,reading.frames)
             row.presented = max(row.presented,reading.presented)
@@ -115,9 +138,11 @@ extension Browser {
                     let gain = reading.time - lastPlayhead
                     if gain > 0.025 && gain < delta + 1 && reading.width > 0 {
                         row.progress += gain
+                        if confirmed != nil { row.liveProgress += gain }
                         if firstFrame == nil { firstFrame = now }
                         lastAdvance = now
                     } else if let lastAdvance {
+                        if gain < -0.25 || gain >= delta + 1 { row.jumps += 1 }
                         row.maxStall = max(row.maxStall,now.timeIntervalSince(lastAdvance))
                     }
                 }
@@ -130,13 +155,27 @@ extension Browser {
                 row.result = complete && row.maxInterval < 3 && row.maxStall < 5 ? "complete" : "incomplete"
                 break
             }
-            if !yt, let firstFrame, now.timeIntervalSince(firstFrame) >= 30 {
-                let moving = !row.ended && row.progress >= 25 && row.maxStall < 5 && row.maxInterval < 4
-                let frames = row.presented >= 2 || row.frames >= 2
-                if !moving { row.result = "stalled" }
-                else if !frames { row.result = "unconfirmedFrames" }
-                else { row.result = row.live ? "complete" : "unconfirmedLive" }
-                break
+            if !yt, let firstFrame {
+                // Observe the full lead-in, including every warning or ad.
+                // Only count playback *after* confirmation as live time.
+                if confirmed == nil {
+                    row.leadProgress = row.progress
+                    if evidence && !reading.ended {
+                        confirmed = now
+                        row.live = true
+                    } else if now.timeIntervalSince(firstFrame) >= 52 {
+                        row.result = "unconfirmedLive"
+                        break
+                    }
+                }
+                if row.liveSeconds >= 42 || (row.liveSeconds >= 30 && row.liveProgress >= 30) {
+                    let moving = !row.ended && row.liveProgress >= 30 && row.maxStall < 5 && row.maxInterval < 4
+                    if !moving { row.result = "stalled" }
+                    else if row.liveFrameUpdates < 2 { row.result = "unconfirmedFrames" }
+                    else if row.liveSignals < 2 { row.result = "unconfirmedLive" }
+                    else { row.result = "complete" }
+                    break
+                }
             }
             row.result = firstFrame == nil ? "noFrames" : "partial"
         }

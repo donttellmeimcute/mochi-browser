@@ -19,7 +19,7 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       MOCHI_IOS_MAJOR: "26"
-      MOCHI_TEST_LIMIT: "1830"
+      MOCHI_TEST_LIMIT: "2080"
       MOCHI_MEDIA_SCOPE: ${{ inputs.service }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

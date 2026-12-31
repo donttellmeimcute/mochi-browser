@@ -30,8 +30,9 @@ return (() => {
     return blank("warning");
   if (any(isYT ?
     ".ad-showing,.ad-interrupting,.ytp-ad-player-overlay,.ytp-ad-skip-button-container,.ytp-ad-preview-container,ytm-ad-player-overlay-renderer" :
-    '[data-a-target="video-ad-label"],[data-a-target="player-overlay-ad-countdown"],[data-test-selector="ad-countdown"],.ad-break-in-progress') ||
-    /(?:ad|anuncio)\s+[1-9]\s+(?:of|de)\s+[1-9]|commercial break in progress|pausa publicitaria en curso/i.test(body))
+    '[data-a-target="video-ad-label"],[data-a-target="player-overlay-ad-countdown"],[data-test-selector="ad-countdown"],[data-a-target="video-ad-countdown"],[data-a-target="ad-countdown"],.ad-break-in-progress') ||
+    /(?:ad|anuncio)\s+\(?[1-9]\s+(?:of|de)\s+[1-9]|commercial break in progress|pausa publicitaria en curso/i.test(body) ||
+    /^(?:advertisement|ad|anuncio|publicidad)\s*[·•\-–:]?\s*\(?\d{1,2}:\d{2}\)?\s*$/im.test(body))
     return blank("ad");
   if (/this channel is (currently )?offline|este canal está desconectado|stream has ended|transmisión ha finalizado/i.test(body))
     return blank("offline");

@@ -29,9 +29,13 @@ def validate(rows, scope="both"):
                     or row["progress"] < row["duration"] * 0.85):
                 raise ValueError("Falta el final del vídeo o no se pudo medir su avance")
         else:
-            sliding = row["edgeUpdates"] >= 2 and 12 <= row["edgeAdvance"] <= 50
+            sliding = row["edgeUpdates"] >= 2 and 12 <= row["edgeAdvance"] <= 50 + row["liveSeconds"]
             stream = row["indefiniteSamples"] >= 10 and (sliding or row["currentSamples"] >= 10)
-            if (not row["live"] or row["ended"] or row["progress"] < 25 or row["maxInterval"] >= 4
+            if (not row["live"] or row["ended"] or row["maxInterval"] >= 4 or row["maxStall"] >= 5
+                    or row["liveSeconds"] < 30 or row["liveProgress"] < 30
+                    or row["liveSignals"] < 2 or row["liveFrameUpdates"] < 2
+                    or row["leadProgress"] < 0 or row["timeToSignal"] < 0
+                    or abs(row["leadProgress"] + row["liveProgress"] - row["progress"]) > 0.003
                     or (row["labelSamples"] < 2 and not stream)):
                 raise ValueError("No se pudo confirmar el directo")
         counts[row["service"]] += 1
@@ -49,12 +53,13 @@ if __name__ == "__main__":
         "## Comprobación pública de vídeo en iPhone",
         "Reproducciones verificadas · " + " · ".join(totals),
         "",
-        "| Servicio | ID público | Resultado | Avance en segundos | Muestras de vídeo |",
-        "| --- | --- | --- | ---: | ---: |",
+        "| Servicio | ID público | Resultado | Avance total (s) | Después de confirmar el directo (s) | Muestras |",
+        "| --- | --- | --- | ---: | ---: | ---: |",
     ]
     for row in rows:
+        live = f"{row['liveProgress']:.2f}" if row["service"] == "twitch" else "—"
         summary.append(f"| {row['service']} | {row['key']} | {row['result']} | "
-                       f"{row['progress']:.2f} | {row['videoSamples']} |")
+                       f"{row['progress']:.2f} | {live} | {row['videoSamples']} |")
     summary.extend(["", "Una muestra sin reproducción queda sin verificar. La observación de la interfaz "
                     "no detecta necesariamente los anuncios que forman parte de la propia señal."])
     print("\n".join(summary))

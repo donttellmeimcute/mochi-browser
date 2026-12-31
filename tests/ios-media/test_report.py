@@ -5,7 +5,9 @@ from report import validate
 
 class Validate(unittest.TestCase):
     live = dict(service="twitch", key="example", tab=1, result="complete", width=1280,
-                videoSamples=31, maxStall=0, maxInterval=1.3, progress=30, ended=False,
+                videoSamples=41, maxStall=0, maxInterval=1.3, progress=40, ended=False,
+                leadProgress=10, liveSeconds=31, liveProgress=30, liveSignals=5,
+                timeToSignal=2, liveFrameUpdates=14,
                 frames=0, presented=19, labelSamples=0, indefiniteSamples=24,
                 currentSamples=0, edgeUpdates=5, edgeAdvance=25, live=True)
 
@@ -17,6 +19,8 @@ class Validate(unittest.TestCase):
     def test_inconclusive_stream(self):
         for changes in ({"indefiniteSamples": 0}, {"edgeUpdates": 0}, {"edgeAdvance": 90},
                         {"edgeAdvance": 0}, {"progress": 12}, {"maxStall": 5},
+                        {"liveProgress": 24}, {"liveFrameUpdates": 0}, {"liveSignals": 0},
+                        {"liveSeconds": 18}, {"timeToSignal": -1}, {"leadProgress": 35},
                         {"maxInterval": 4}, {"ended": True}, {"presented": 0}):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 validate([self.live | changes], "twitch")
@@ -29,7 +33,7 @@ class Validate(unittest.TestCase):
             validate([self.live], "youtube")
 
     def test_clip_and_incomplete_results(self):
-        clip = self.live | {"service": "youtube", "ended": True, "duration": 31.1, "live": False}
+        clip = self.live | {"service": "youtube", "ended": True, "duration": 40.1, "live": False}
         self.assertEqual(validate([clip], "youtube"), {"youtube": 1})
         with self.assertRaises(ValueError):
             validate([clip | {"ended": False}])
