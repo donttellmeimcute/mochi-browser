@@ -1,6 +1,8 @@
 # Protocolo de pruebas de Mochi
 
-**31 de diciembre de 2026, UTC · Windows x64.** Consulta el [informe de resultados](resultados.html) y los registros de cada serie en [pruebas](pruebas/). Las pruebas públicas usaron perfiles InPrivate de prueba, sin iniciar sesión, con el filtro estándar y variación gráfica activos. Se silenció únicamente la pestaña de pruebas. Cada serie conservó el mismo proceso, controlador WebView2 y pestaña de principio a fin. Una serie nueva usa su propio perfil.
+**31 de diciembre de 2026, UTC.** Consulta el [informe de Windows](resultados.html), la [comparación en el simulador de iPhone](#vídeo-en-el-simulador-de-iphone) y los [registros de cada serie](pruebas/).
+
+En Windows x64 se usaron perfiles InPrivate de prueba, sin iniciar sesión, con el filtro estándar y la variación gráfica activos. Se silenció únicamente la pestaña de pruebas. Cada serie conservó el mismo proceso, controlador WebView2 y pestaña de principio a fin. Una serie nueva usa su propio perfil.
 
 ## Twitch
 
@@ -40,6 +42,26 @@ En la [última verificación](pruebas/youtube-final.json) se abrieron de nuevo l
 | Yosemitebear Mountain Double Rainbow 1-8-10 | 209,181 | 735 | 6 |
 
 Las pruebas de YouTube usaron direcciones de reproducción completas para cada vídeo. No evalúan todos los cambios de página que puede iniciar la reproducción automática de YouTube.
+
+## Vídeo en el simulador de iPhone
+
+Las siguientes sesiones usaron un iPhone 17 Pro simulado con iOS 26.2, Xcode 26.3 y una copia de depuración de Mochi. Cada serie conservó una única pestaña y un almacén temporal de WebKit. Se activaron las listas de publicidad y rastreo, sin excepciones por sitio. Las pruebas se ejecutaron sin iniciar sesión.
+
+En la [primera sesión](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53024035523) con la compilación 3, YouTube solicitó una verificación en el primer vídeo. La serie se detuvo sin reproducción verificable. Los cinco vídeos de Windows siguen siendo una prueba independiente. En Twitch avanzaron los diez reproductores durante un total de 312,66 segundos. El observador no encontró la etiqueta de directo en la página móvil. El [registro inicial](pruebas/iphone-inicial.json) conserva ese resultado.
+
+Repetimos los mismos canales en el mismo orden con la compilación 4. Entre estas pruebas se cambió únicamente el método de observación. El [protocolo](../tests/portable/README.md) comprueba la duración indefinida, la ventana de reproducción y la hora de emisión, además de las señales visibles y los fotogramas.
+
+| Serie | Directos verificados | Qué se observó |
+| --- | ---: | --- |
+| [30 segundos desde el primer avance](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53027844549) | 9 de 10 | Avanzaron los diez. En CritterVision, el [registro de vídeo](pruebas/iphone-twitch-30s.json) muestra una sola actualización de la ventana de reproducción. |
+| [30 segundos después de confirmar la emisión](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53030690230) | 8 de 10 | [CritterVision](pruebas/iphone-twitch.json) llegó al límite inicial de tiempo al aparecer el reproductor. TheWorldBirdSanctuary avanzó 30,38 s tras la confirmación, pero solo se observó una actualización del contador de fotogramas. |
+| [Espera separada para abrir la página y el reproductor](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53032905798) | **10 de 10** | En los [diez registros](pruebas/iphone-twitch-final.json) hay al menos 30 segundos de avance tras la confirmación, ocho actualizaciones del contador de fotogramas y diez señales posteriores de directo por canal como mínimo. |
+
+La última serie acumuló **388,94 segundos** de vídeo. De ellos, **303,28 segundos** transcurrieron después de confirmar las emisiones. Las 460 muestras del reproductor no mostraron rótulos publicitarios ni avisos del bloqueador. Los diez canales se abrieron seguidos en la misma pestaña, sin recargar ni adelantar el vídeo. Se registró una pausa de 0,92 segundos en CaliforniaBirbs y ningún salto del reloj del vídeo.
+
+Desde la orden de abrir cada canal hasta detectar que el vídeo avanzaba pasaron entre 6,05 y 24,30 segundos, con una mediana de 9,52 segundos. El primer canal, CritterVision, tardó 21,51 segundos en mostrar el reproductor y 24,30 segundos en registrar avance. Esos tiempos incluyen la carga del sitio y el propio muestreo. Los tiempos de inicio de la aplicación se miden [por separado](PLATAFORMAS.md).
+
+Los resultados del simulador no acreditan el rendimiento de un teléfono físico. Los anuncios integrados en la señal pueden carecer de indicadores visibles. La prueba tampoco permite deducir cuántos anuncios habría recibido esta sesión sin filtros.
 
 ## Tiempo de inicio
 
