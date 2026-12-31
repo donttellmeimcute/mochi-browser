@@ -206,7 +206,7 @@ class Browser(Gtk.Window):
         links.set_margin_top(12)
         for text, value in (("Favoritos","bookmarks"),("Historial","history"),("Wikipedia","https://es.wikipedia.org/"),
                             ("YouTube","https://www.youtube.com/"),("Twitch","https://www.twitch.tv/"),
-                            ("GitHub","https://github.com/"),("Privacidad","privacy")):
+                            ("GitHub","https://github.com/donttellmeimcute/mochi-browser"),("Privacidad","privacy")):
             add(links,button(text,lambda v=value:self.send("link" if v.startswith("https://") else "panel",v)))
         self.summary = add(home,button("",lambda:self.send("panel","privacy"),"Ver protección","status"))
         self.summary.set_halign(Gtk.Align.CENTER)
@@ -394,6 +394,8 @@ class Browser(Gtk.Window):
         if self.closing or not self.state:
             return
         self.status()
+        if self.sheet and self.sheet['name']=='privacy' and (self.filters.ready or self.filters.error):
+            self.render_panel()
         if self.filters.error:
             self.notify("No se pudo activar la protección de red. Vuelve a intentarlo en Protección.")
             return
@@ -610,7 +612,13 @@ class Browser(Gtk.Window):
             elif style=="heading":
                 add(self.panel,label("Mochi · Linux" if title.startswith("Mochi 0.") else title,"heading"))
             elif style=="stats":
-                add(self.panel,label(f"WebKitGTK · {self.filters.installed} reglas activas","heading"))
+                text = "Preparando protección…" if not self.filters.ready else (
+                    f"WebKitGTK · {self.filters.total:,} reglas listas".replace(",", "."))
+                if not self.tab["home"] and self.tab["host"] in self.prefs["paused"]:
+                    text = "Filtro en pausa en " + self.tab["host"]
+                if self.filters.error:
+                    text = "Error al preparar los filtros"
+                add(self.panel,label(text,"heading"))
                 if self.filters.error:
                     add(self.panel,button("Reintentar",lambda:self.filters.request(self.prefs)))
             elif style=="toggle":

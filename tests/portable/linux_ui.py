@@ -64,7 +64,6 @@ class Scenario:
         assert app.stack.get_visible_child_name()=="home" and app.search.get_visible() and app.context.is_ephemeral()
         print("Interactive home after creating native window",round(time.monotonic()-self.start,3),flush=True)
         yield
-        self.snap("inicio")
         app.send("new")
         yield
         assert app.active==2
@@ -79,9 +78,15 @@ class Scenario:
         assert app.tab["address"]==self.server and app.active in app.views
         assert app.context.is_ephemeral() and app.filters.ready and "/page" in Fixture.visits
         assert app.views[app.active].get_title()=="Fresa"
+        app.send("switch",ident=1)
+        yield
+        assert "reglas" in app.summary.get_label()
+        self.snap("inicio")
+        app.send("switch",ident=2)
         app.send("star")
         assert len(app.prefs["bookmarks"])==1
         app.send("panel","privacy")
+        while app.toast.get_visible(): yield
         yield
         self.snap("proteccion")
         app.send("toggle","site")
@@ -96,6 +101,8 @@ class Scenario:
         app.send("read")
         while app.sheet["name"]!="reader": yield
         assert any("Prueba" in b["text"] for b in app.article)
+        while app.toast.get_visible(): yield
+        yield
         self.snap("lectura")
         app.send("close")
         assert app.active==1
@@ -111,6 +118,7 @@ class Scenario:
         app.send("new")
         app.resize(770,570)
         for _ in range(3): yield
+        while app.toast.get_visible(): yield
         self.snap("compacta")
         assert app.stack.get_visible_child_name()=="home"
         print("PASS Linux UI: private tab, filter startup, menu, persistence, history, reader and restore")

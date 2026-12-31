@@ -35,12 +35,14 @@ jobs:
         run: dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/portable/webkit_smoke.py build/mochi-linux
       - name: Probar la ventana, pestañas y preferencias
         run: dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/portable/linux_ui.py build/mochi-linux build/captures
+      - name: Medir el primer dibujo de la ventana y la preparación de filtros
+        run: dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/portable/linux_startup.py build/mochi-linux build/captures/startup.json
       - name: Capturas de la sesión local
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pantallas-${{ matrix.arch }}
-          path: build/captures/*.png
+          path: build/captures/
       - name: Crear y verificar los paquetes
         run: |
           bash platforms/linux/package.sh
