@@ -5,7 +5,7 @@ on:
       target:
         description: Plataforma de prueba
         type: choice
-        options: [all, mac, simulator, android-30, android-34, android-35, amd64, arm64]
+        options: [all, mac, simulator, apple-26, android-30, android-34, android-35, amd64, arm64]
         default: all
 permissions:
   contents: read
@@ -83,10 +83,17 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: |
           case "$TARGET" in
-            mac|simulator)
+            mac|simulator|apple-26)
               ditto -x -k dist/Mochi-0.2.0-Xcode.zip build/apple
               export MOCHI_TEST_PROJECT="$PWD/build/apple/Mochi.xcodeproj"
-              bash platforms/apple/test.sh "$TARGET"
+              if [[ "$TARGET" == apple-26 ]]; then
+                xcodebuild -version
+                sw_vers -productVersion
+                bash platforms/apple/test.sh mac
+                MOCHI_IOS_MAJOR=26 bash platforms/apple/test.sh simulator
+              else
+                bash platforms/apple/test.sh "$TARGET"
+              fi
               ;;
             android-*)
               python3 tests/portable/hls_player.py

@@ -12,6 +12,12 @@
     "digest": "2c7498854739412317a3536750b131af2f4beebe474f86a546b56101f4e80b83"
   },
   {
+    "target": "apple-26",
+    "runner": "macos-26",
+    "file": "Mochi-0.2.0-Xcode.zip",
+    "digest": "2c7498854739412317a3536750b131af2f4beebe474f86a546b56101f4e80b83"
+  },
+  {
     "target": "android-30",
     "runner": "ubuntu-24.04",
     "file": "Mochi-0.2.0-android-arm64.apk",

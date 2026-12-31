@@ -31,17 +31,22 @@ if [[ "$variant" == mac ]]; then
     "$app/Contents/MacOS/Mochi" --local-test &
     mochi_pid=$!
 elif [[ "$variant" == simulator ]]; then
-    "${xcode[@]}" -scheme MochiPhone -destination 'generic/platform=iOS Simulator' ARCHS=arm64 build
+    "${xcode[@]}" -scheme MochiPhone -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ENABLE_DEBUG_DYLIB=NO build
     app="$products/Debug-iphonesimulator/Mochi.app"
     codesign --force --sign - "$app"
     bundle=io.github.donttellmeimcute.MochiPhone
     uuid="$(xcrun simctl list devices available -j | python3 -c '
-import json, sys
+import json, os, sys
 ios = [(tuple(map(int,key.split("iOS-")[-1].split("-"))),item) for key, devices in
        json.load(sys.stdin)["devices"].items() if "iOS-" in key for item in devices
        if item["name"].startswith("iPhone") and item["isAvailable"]]
 # Prefer a standard screen when possible. Xcode may include a newer, incompatible runtime.
-print(max(ios, key=lambda pair: (pair[0][0] == 18, pair[0], pair[1]["name"].endswith(" Pro")))[1]["udid"])')"
+version = int(os.environ.get("MOCHI_IOS_MAJOR",18))
+if "MOCHI_IOS_MAJOR" in os.environ:
+    ios = [pair for pair in ios if pair[0][0]==version]
+runtime, device = max(ios, key=lambda pair:(pair[0][0]==version,pair[0],pair[1]["name"].endswith(" Pro")))
+print("Simulator",device["name"],"iOS",".".join(str(i) for i in runtime),file=sys.stderr)
+print(device["udid"])')"
     python3 -c 'import subprocess,sys; subprocess.run(["xcrun","simctl","bootstatus",sys.argv[1],"-b"],check=True,timeout=300)' "$uuid"
     xcrun simctl install "$uuid" "$app"
     xcrun simctl launch "$uuid" "$bundle" --local-test
