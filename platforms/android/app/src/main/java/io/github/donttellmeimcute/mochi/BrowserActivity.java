@@ -427,7 +427,11 @@ public final class BrowserActivity extends Activity {
             boolean visible = !start && key == id;
             if (visible != (page.view.getVisibility() == View.VISIBLE)) {
                 page.view.setVisibility(visible ? View.VISIBLE : View.GONE);
-                if (visible) page.view.onResume(); else page.view.onPause();
+                if (visible) page.view.onResume();
+                else {
+                    page.cancelMediaPrompt();
+                    page.view.onPause();
+                }
             }
         }
         if (!address.hasFocus()) {
@@ -583,6 +587,19 @@ public final class BrowserActivity extends Activity {
                 tool(line,Icon.CLOSE,"Cerrar pestaña",false,() -> event("close","",id,false));
             }
             if (state.optBoolean("can_restore")) row("Reabrir última pestaña","",() -> send("restore"),false);
+        } else if (name.equals("media")) {
+            heading.setText("Vídeo protegido");
+            TextView result = note("Comprobando Widevine…",true);
+            note("El nivel indica la capacidad local de Android. Cada servicio decide qué protección, resolución y licencia usa en WebView.",false);
+            note("Solo se solicita permiso para el sitio HTTPS que tienes abierto. Puedes denegarlo. Cierra la pestaña para descartar su permiso.",false);
+            note("La prueba local no envía identificadores ni solicita una licencia.",false);
+            row("Volver a Ajustes","",() -> showPanel("settings"),false);
+            new Thread(() -> {
+                String status = Widevine.report();
+                runOnUiThread(() -> {
+                    if (!closed && result.isAttachedToWindow()) result.setText(status);
+                });
+            },"MochiVideo").start();
         } else if (name.equals("reader")) {
             if (article.length() == 0) note("No se encontró texto para leer.",false);
             for (int i = 0; i < article.length(); i++) {
@@ -600,6 +617,8 @@ public final class BrowserActivity extends Activity {
             }
         } else {
             JSONArray rows = sheet.optJSONArray("rows");
+            if ("settings".equals(name))
+                row("Vídeo protegido","Widevine · Comprobar el nivel de Android",() -> showPanel("media"),false);
             for (int i=0; i<rows.length(); i++) option(rows.optJSONObject(i));
         }
     }
@@ -735,7 +754,10 @@ public final class BrowserActivity extends Activity {
 
     @Override protected void onPause() {
         Page page = pages.get(active());
-        if (page != null) page.view.onPause();
+        if (page != null) {
+            page.cancelMediaPrompt();
+            page.view.onPause();
+        }
         super.onPause();
     }
     @Override protected void onResume() {

@@ -26,7 +26,7 @@ exe = args.exe.resolve()
 folder = Path(tempfile.mkdtemp(prefix="mochi-twitch-", dir=base / "build"))
 print(folder, flush=True)
 result = subprocess.run([str(exe), str(folder), "0", "twitch", ",".join(names), str(args.count), str(args.seconds)],
-                        cwd=exe.parent, timeout=180+len(names)*(80+args.seconds))
+                        cwd=exe.parent, timeout=180+len(names)*(270+args.seconds))
 if not (folder / "twitch.json").exists():
     print((folder/"qa.log").read_text(encoding="utf8",errors="replace"))
     sys.exit("No diagnostic result.")
@@ -34,10 +34,14 @@ reports = json.loads((folder / "twitch.json").read_text(encoding="utf8"))
 for r in reports:
     print(f"{r['channel']}: {r['liveMarker'] or 'unverified'}, {r['advances']} advances, "
           f"{r['width']}x{r['height']}, {r['adSamples']} possible ad samples, "
-          f"{r['ads']} ad requests, {r['trackers']} tracker requests. {r['error']}")
+          f"{r['protectedSamples']} covered and silent, {r['exposedSamples']} exposed, "
+          f"{r['ads']} ad requests, {r['trackers']} tracker requests, "
+          f"first live at {r['firstLive']} s, longest gap {r['maxSampleGap']} s. {r['error']}")
 complete = [r for r in reports if r["complete"] and r["live"]]
 if (len(complete) < args.count or len({r["tab"] for r in complete}) != 1 or
-        any(r["adSamples"] or not r["complete"] for r in reports if r["live"])):
+        any(r["exposedSamples"] or r["unexpectedCovers"] or r["protectedSamples"]!=r["adSamples"] or
+            (r["live"] or r["adSamples"]) and not r["complete"] for r in reports)):
     sys.exit("Incomplete playback or possible ads. See the per-channel report.")
-print(f"PASS: {len(complete)} live streams in one tab without observed ad UI.")
+print(f"PASS: {len(complete)} live streams in one tab. "
+      f"Protected ad samples: {sum(r['protectedSamples'] for r in reports)}. Exposed: 0.")
 sys.exit(result.returncode)

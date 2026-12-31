@@ -49,7 +49,9 @@ jobs:
           sha256sum dist/*
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends xvfb xauth xdotool dbus-x11 fonts-dejavu-core desktop-file-utils
-          sudo apt-get install -y --install-recommends "./dist/mochi-browser_0.2.0_$(dpkg --print-architecture).deb"
+          deb=(./dist/mochi-browser_0.2.0*_"$(dpkg --print-architecture)".deb)
+          [[ ${#deb[@]} == 1 && -f "${deb[0]}" ]]
+          sudo apt-get install -y --install-recommends "${deb[0]}"
           test "$(command -v mochi-browser)" = /usr/bin/mochi-browser
           dpkg-query -W mochi-browser
           desktop-file-validate /usr/share/applications/mochi-browser.desktop
@@ -64,5 +66,7 @@ jobs:
           test ! -e /usr/bin/mochi-browser
           test ! -e /usr/lib/mochi-browser/libmochi_core.so
           mkdir -p "build/Aplicación portátil"
-          tar xzf "dist/Mochi-0.2.0-linux-$(dpkg --print-architecture).tar.gz" -C "build/Aplicación portátil"
+          portable=(dist/Mochi-0.2.0*-linux-"$(dpkg --print-architecture)".tar.gz)
+          [[ ${#portable[@]} == 1 && -f "${portable[0]}" ]]
+          tar xzf "${portable[0]}" -C "build/Aplicación portátil"
           dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/portable/linux_launch.py "build/Aplicación portátil/Mochi/mochi-browser"

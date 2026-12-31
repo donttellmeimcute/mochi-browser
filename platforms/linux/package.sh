@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 src="$PWD/build/mochi-linux"
 out="$PWD/dist"
-version=0.2.0
+version=0.2.0-1
 architecture="$(dpkg --print-architecture)"
 mkdir -p "$out"
 stage="$(mktemp -d "$PWD/build/linux-package.XXXXXX")"

@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Pausa local</title>
+<style>
+  body{margin:0;background:#fff5f9;color:#592f46;font:16px system-ui}
+  main{margin:3vh auto;width:min(94vw,850px)}
+  header{display:flex;align-items:center;justify-content:space-between;margin:12px 0;font-weight:650}
+  #player{width:100%;aspect-ratio:16/9;background:#151018}
+  #player video{display:block;width:100%;height:100%;object-fit:contain}
+  #label{position:absolute;top:2px;left:4px;color:white;background:#18151e;padding:5px}
+  output{display:block;margin:12px 0}
+  aside{position:absolute;left:0;top:0;opacity:.01}
+</style>
+<main>
+  <header><span>Mochi · prueba de reproducción</span><span>Vídeo local</span></header>
+  <section id="player" data-a-target="video-player">
+    <div class="video-player" style="height:100%">
+      <video playsinline loop preload="auto" src="/video/clip.mp4"></video>
+    </div>
+    <audio loop preload="auto" src="/silence.wav"></audio>
+    <span id="label"></span>
+  </section>
+  <output id="state">Preparando el reproductor</output>
+</main>
+<aside hidden>Chat</aside>
+<script>
+"use strict";
+window.testBreak = async (install, capture = false) => {
+  if (location.hostname !== "127.0.0.1" || location.pathname !== "/twitch-break") return;
+  const report = window.breakReport = {checks:[],ok:false};
+  const root = document.getElementById("player");
+  const status = document.getElementById("state");
+  const label = document.getElementById("label");
+  const video = root.querySelector("video"), audio = root.querySelector("audio");
+  const mask = () => root.querySelector("[data-mochi-break]");
+  const position = () => {
+    const a = root.getBoundingClientRect(), b = mask()?.getBoundingClientRect();
+    return !!b && Math.abs(a.x - b.x)<1 && Math.abs(a.y - b.y)<1 &&
+      Math.abs(a.width - b.width)<1 && Math.abs(a.height - b.height)<1 &&
+      document.elementFromPoint(a.x+a.width/2,a.y+a.height/2) === mask();
+  };
+  const assert = (value, name) => {
+    if (!value) throw new Error(name);
+    report.checks.push(name);
+  };
+  const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
+  async function wait(condition, name) {
+    for (let i=0;i<125;i++) {
+      if (condition()) { assert(true,name); return; }
+      await delay(40);
+    }
+    throw new Error(name);
+  }
+  let presented = 0;
+  function countFrame() {
+    presented++;
+    video.requestVideoFrameCallback(countFrame);
+  }
+  video.requestVideoFrameCallback?.(countFrame);
+  const frames = () => Math.max(presented,video.getVideoPlaybackQuality?.().totalVideoFrames||0,
+    video.webkitDecodedFrameCount||0);
+  const ready = () => !mask() && !video.muted && !audio.muted;
+  const covered = () => mask() && video.muted && audio.muted && position();
+  const message = "Podrás ver a este canal justo después de esta pausa publicitaria. Quédate por aquí para apoyar su stream. Anuncio (0:17)";
+  try {
+    await Promise.all([video.play(),audio.play()]);
+    await wait(()=>frames()>2 && !audio.paused,"media playing");
+    const source = video.currentSrc;
+    const outside = document.querySelector("aside");
+    outside.hidden = false;
+    outside.textContent = message;
+    label.textContent = message;
+    install(new URL("https://twitch.tv.example.invalid/channel"));
+    await delay(100);
+    assert(ready(),"unrelated host");
+    install(new URL("https://twitch.tv/channel"));
+    await delay(100);
+    assert(ready(),"site exception");
+    label.hidden = true;
+    install(new URL("https://www.twitch.tv/channel"));
+    await delay(120);
+    assert(ready(),"hidden and chat only");
+    outside.remove();
+    label.textContent = "Mi anuncio para mañana · 3 de 5";
+    label.hidden = false;
+    await delay(90);
+    assert(ready(),"regular text");
+    const displayAd = document.createElement("div");
+    displayAd.setAttribute("data-test-selector","sda-wrapper");
+    displayAd.textContent="Espacio publicitario";
+    root.appendChild(displayAd);
+    await delay(160);
+    assert(getComputedStyle(displayAd).display==="none" && ready(),"display slot hidden while live continues");
+    displayAd.remove();
+    label.textContent = message;
+    await wait(covered,"Spanish break covered and muted");
+    assert(mask().shadowRoot.textContent.includes("0:17"),"timer retained");
+    const first = frames(), firstSound = audio.currentTime;
+    status.textContent = "El filtro silencia la pausa y mantiene el vídeo en marcha.";
+    await delay(400);
+    report.framesDuringBreak = frames()-first;
+    assert(report.framesDuringBreak>0 && !video.paused && !audio.paused &&
+      audio.currentTime!==firstSound, "media still progressing");
+    assert(video.currentSrc===source && video.playbackRate===1 && video.volume===1,"media and rates unchanged");
+    if (capture) {
+      await new Promise(resolve=>{
+        window.continueBreak = resolve;
+        document.title = "Pausa protegida";
+        setTimeout(resolve,7000);
+      });
+    }
+    // Simulate the live (muted) picture Twitch may provide above the chat.
+    const companion = document.createElement("section");
+    companion.style.cssText = "position:fixed;right:1px;top:2px;width:72px;height:40px;overflow:hidden;transform:translateZ(0)";
+    const small = document.createElement("video");
+    small.muted=true;
+    small.playsInline=true;
+    small.loop=true;
+    small.src=source;
+    small.style.cssText = "width:100%;height:100%;object-fit:contain";
+    companion.appendChild(small);
+    document.body.appendChild(companion);
+    const original = small.style.cssText;
+    await small.play();
+    await wait(()=>small.readyState>=2 && small.videoWidth,"second video available");
+    await delay(300);
+    assert(covered() && !small.hasAttribute("popover"),"unrelated video unchanged");
+    companion.className="pbyp-player-instance";
+    const bounds = root.getBoundingClientRect();
+    const canEnlarge = !!small.showPopover && root.clientWidth>=340 && root.clientHeight>=175 &&
+      bounds.bottom<=innerHeight+1 && bounds.top>=-1;
+    if (canEnlarge) {
+      await wait(()=>covered() && small.matches(":popover-open") &&
+        small.clientWidth>=root.clientWidth-2 && mask().hasAttribute("data-picture"),"native Twitch live picture enlarged");
+      const last = small.currentTime;
+      await wait(()=>small.currentTime!==last && !small.paused && small.muted &&
+        mask().shadowRoot.textContent.includes("Directo sin audio"),"companion moving without audio");
+      assert(root.contains(video) && small.parentElement===companion && small.currentSrc===source,
+        "original videos and sources retained");
+      if (capture) {
+        await new Promise(resolve=>{
+          window.continueBreak = resolve;
+          document.title = "Directo secundario";
+          setTimeout(resolve,7000);
+        });
+      }
+      small.pause();
+      await wait(()=>covered() && !small.hasAttribute("popover") &&
+        !mask().hasAttribute("data-picture"),"frozen companion falls back to cover");
+      await small.play();
+      await wait(()=>small.matches(":popover-open"),"recovered live picture");
+      label.textContent="";
+      await wait(()=>ready() && !small.hasAttribute("popover") && small.style.cssText===original &&
+        !small.hasAttribute("data-mochi-live") && small.clientWidth<=73 && small.muted,
+        "chat picture restored on live return");
+      label.textContent=message;
+      await wait(()=>covered() && small.matches(":popover-open"),"second picture break");
+    } else {
+      await delay(310);
+      assert(covered() && !small.hasAttribute("popover"),"compact player fallback");
+    }
+    companion.remove();
+    await wait(()=>covered() && !small.hasAttribute("popover") &&
+      !mask().hasAttribute("data-picture"),"removed chat picture leaves countdown");
+    video.muted = false;
+    await wait(covered,"remute during ad");
+    const same = mask();
+    for (const number of [1,2,3]) {
+      label.textContent = "Anuncio " + number + " de 3";
+      await delay(100);
+      assert(covered() && mask() === same, "consecutive break " + number);
+    }
+    label.textContent = "Anuncio (0:09)";
+    await wait(()=>mask()?.shadowRoot.textContent.includes("0:09"),"countdown follows player");
+    const next = document.createElement("video");
+    next.muted = false;
+    root.appendChild(next);
+    await wait(()=>next.muted && covered(),"replacement muted");
+    next.remove();
+    label.remove();
+    await wait(ready,"unmuted on return");
+    assert(!next.muted && !root.style.position,"element and position restored");
+    assert(!document.querySelector("[data-mochi-break]"),"no stale overlays");
+    const control = document.createElement("button");
+    control.setAttribute("aria-label","Pausar anuncio (espacio)");
+    root.appendChild(control);
+    await wait(covered,"localized ad control");
+    control.setAttribute("aria-label","Pausar (espacio)");
+    await wait(ready,"normal player control");
+    control.remove();
+    const resumed = frames();
+    await wait(()=>frames()>resumed+2,"playback resumed");
+    video.muted = true;
+    root.appendChild(label);
+    label.textContent = "Ad (0:07)";
+    await wait(covered,"English break");
+    label.hidden = true;
+    await wait(()=>!mask() && video.muted && !audio.muted,"original muted preference retained");
+    video.muted = false;
+    label.textContent = "Promoción";
+    label.setAttribute("data-a-target","video-ad-label");
+    label.hidden = false;
+    await wait(covered,"explicit player label");
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role","dialog");
+    dialog.textContent="Aviso de reproducción";
+    root.appendChild(dialog);
+    await wait(ready,"dialog accessible");
+    dialog.remove();
+    await wait(covered,"cover after dialog");
+    root.remove();
+    await wait(ready,"single-page navigation cleanup");
+    label.remove();
+    status.before(root);
+    await video.play();
+    await wait(()=>ready() && !video.paused && video.currentSrc===source,"normal video after navigation");
+    report.ok=true;
+    status.textContent="El vídeo vuelve con el estado de sonido anterior.";
+    document.title="Directo protegido";
+  } catch (e) {
+    report.error=String(e.message || e);
+    status.textContent=report.error;
+    document.title="Error de pausa";
+  }
+};
+</script>
+</html>

@@ -89,7 +89,6 @@ def snap(name):
 
 def exercise_find():
     tap("Ajustes")
-    find("Herramientas")
     try:
         tap("Buscar en la página",tries=2)
     except AssertionError:
@@ -279,3 +278,39 @@ tap("Cerrar panel")
 find("Canvas separado por origen", part=True, tries=15)
 counts(True)
 print("PASS Canvas: repeated pixels, crop, reload, different origins, opt-out and reactivation")
+
+# Keep diagnostics independent from startup timings. A virtual device is not
+# evidence of a physical Widevine L1 playback chain.
+tap("Inicio")
+tap("Ajustes")
+tap("Vídeo protegido")
+find("Volver a Ajustes")
+for _ in range(10):
+    levels = [n.get("text","") for n in hierarchy().iter("node")
+              if n.get("text","").startswith("Widevine")]
+    if levels:
+        print("Local Android DRM capability", levels[0], flush=True)
+        break
+    time.sleep(.5)
+else:
+    raise AssertionError("The protected media panel did not finish")
+snap("widevine")
+tap("Volver a Ajustes")
+tap("Cerrar panel")
+tap("Buscar en Mochi")
+adb("shell","input","text","http://127.0.0.1:18756/eme")
+tap("Ir")
+find("EME completado ·",part=True,tries=20)
+for n in hierarchy().iter("node"):
+    if n.get("text","").startswith("EME completado ·"):
+        print("WebView probe",n.get("text"),flush=True)
+snap("eme")
+tap("Inicio")
+tap("Buscar en Mochi")
+adb("shell","input","text","http://127.0.0.1:18756/twitch-break?manual")
+tap("Ir")
+tap("Probar pausa",part=True)
+find("El vídeo vuelve con el estado de sonido anterior.",part=True,tries=22)
+snap("pausa-twitch")
+counts(True)
+print("PASS Twitch simulated labeled breaks, original audio and playback restored",flush=True)

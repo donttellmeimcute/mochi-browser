@@ -196,7 +196,24 @@ extension Browser {
             }
             _ = try await activePage?.evaluateJavaScript("document.getElementById('go').click(); true")
             try await waitFor("Vídeo bloqueado o sin imagen") { self.activePage?.title == "Vídeo activo" }
-            try "PASS \(total) rules, WebKit, third-party requests, pause, reader, tabs, bookmarks, history, video frames\n"
+            send("go","http://127.0.0.1:18756/twitch-break?manual")
+            try await waitFor("Prueba de pausa de Twitch") {
+                self.activePage?.title == "Pausa local" && self.current?.loading == false
+            }
+            _ = try await activePage?.evaluateJavaScript("document.querySelector('header button').click(); true")
+            try await waitFor("Recuperación del vídeo") {
+                self.activePage?.title == "Directo protegido" || self.activePage?.title == "Error de pausa"
+            }
+            let report = try await activePage?.evaluateJavaScript("JSON.stringify(window.breakReport)") as? String ?? ""
+            try report.write(to:folder.appendingPathComponent("twitch-local.json"),atomically:true,encoding:.utf8)
+            try check(activePage?.title == "Directo protegido","Fallo de pausa local \(report)")
+            send("go","http://127.0.0.1:18756/eme")
+            try await waitFor("Comprobación de EME sin licencias") {
+                self.activePage?.title == "EME completado" && self.current?.loading == false
+            }
+            let eme = try await activePage?.evaluateJavaScript("JSON.stringify(window.emeReport)") as? String ?? ""
+            try eme.write(to:folder.appendingPathComponent("eme.json"),atomically:true,encoding:.utf8)
+            try "PASS \(total) rules, WebKit, third-party requests, pause, reader, tabs, bookmarks, history, video frames, simulated Twitch break, EME \(eme)\n"
                 .write(to:result,atomically:true,encoding:.utf8)
         } catch {
             try? "FAIL \(error)\n".write(to:result,atomically:true,encoding:.utf8)

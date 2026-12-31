@@ -46,7 +46,7 @@ class Scenario:
 
     def step(self):
         try:
-            if time.monotonic()-self.start>65:
+            if time.monotonic()-self.start>110:
                 raise TimeoutError("The UI scenario did not finish")
             next(self.actions)
             return True
@@ -143,6 +143,24 @@ class Scenario:
         assert "/ok.js" in Fixture.visits
         assert "/ads/creative.js" not in Fixture.visits and "/tracking/pixel.gif" not in Fixture.visits
         print("PASS video progressed >0.5s with decoded pixels while filtering requests")
+        if live:
+            return
+        app.resize(980,820)
+        app.send("go",self.server.replace("/page","/twitch-break?manual"))
+        web = app.views[app.active]
+        while app.tab["loading"] or web.get_title()!="Pausa local": yield
+        web.evaluate_javascript("document.querySelector('header button').click(); true",-1,None,None,None,None)
+        end = time.monotonic()+32
+        while web.get_title() not in ("Directo protegido","Error de pausa") and time.monotonic()<end: yield
+        self.snap("pausa-twitch")
+        assert web.get_title()=="Directo protegido", (web.get_title(),Fixture.visits[-8:])
+        print("PASS Twitch simulated breaks, audio and video restored",flush=True)
+        app.send("go",self.server.replace("/page","/eme"))
+        web = app.views[app.active]
+        while app.tab["loading"] or web.get_title()!="EME completado": yield
+        for _ in range(3): yield
+        self.snap("eme")
+        print("PASS WebKitGTK EME capabilities queried without keys or licenses")
 
 
 with tempfile.TemporaryDirectory(prefix="mochi-ui-") as folder:

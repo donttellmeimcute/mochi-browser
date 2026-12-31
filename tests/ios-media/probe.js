@@ -39,7 +39,8 @@ return (() => {
     return blank("warning");
   if (any(isYT ?
     ".ad-showing,.ad-interrupting,.ytp-ad-player-overlay,.ytp-ad-skip-button-container,.ytp-ad-preview-container,.ytp-ad-badge,.ytp-ad-text,.ytp-ad-skip-button,.ytp-skip-ad-button,ytm-ad-player-overlay-renderer" :
-    '[data-a-target="video-ad-label"],[data-a-target="player-overlay-ad-countdown"],[data-test-selector="ad-countdown"],[data-a-target="video-ad-countdown"],[data-a-target="ad-countdown"],.ad-break-in-progress') ||
+    '[data-a-target="video-ad-label"],[data-a-target="player-overlay-ad-countdown"],[data-test-selector="ad-countdown"],[data-a-target="video-ad-countdown"],[data-a-target="ad-countdown"],[data-a-target="video-ad-pod-countdown"],[data-test-selector="ad-banner-default-text"],[data-test-selector="ad-timer-default-text"],.ad-break-in-progress') ||
+    (!isYT && /despu[eé]s de (?:esta|la) pausa publicitaria|right after this ad break|\b(?:ad|anuncio|publicidad|advertisement)\s*\(\s*\d{1,2}:\d{2}\s*\)/i.test(body.replace(/\s+/g," "))) ||
     /\b(?:ad|anuncio|publicidad)\s+\(?[1-9]\s+(?:of|de)\s+[1-9]|commercial break in progress|pausa publicitaria en curso/i.test(body) ||
     /^(?:advertisement|ad|anuncio|publicidad)\s*[·•\-–:]?\s*\(?\d{1,2}:\d{2}\)?\s*$/im.test(body))
     return blank("ad");

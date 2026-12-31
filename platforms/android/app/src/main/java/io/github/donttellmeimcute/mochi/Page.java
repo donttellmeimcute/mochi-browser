@@ -1,6 +1,7 @@
 package io.github.donttellmeimcute.mochi;
 
 import android.annotation.SuppressLint;
+import android.app.AlertDialog;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Message;
@@ -39,6 +40,9 @@ final class Page extends WebViewClient {
     private ScriptHandler injection;
     private String fallback;
     private int generation;
+    private AlertDialog prompt;
+    private PermissionRequest pending;
+    private String pendingOrigin, declined;
 
     @SuppressLint("SetJavaScriptEnabled")
     Page(BrowserActivity app, long id, String profile) {
@@ -69,7 +73,10 @@ final class Page extends WebViewClient {
                 if (!closed && title != null && !title.isEmpty())
                     app.renderer("title", title.substring(0, Math.min(title.length(), 300)), id);
             }
-            @Override public void onPermissionRequest(PermissionRequest request) { request.deny(); }
+            @Override public void onPermissionRequest(PermissionRequest request) { requestMedia(request); }
+            @Override public void onPermissionRequestCanceled(PermissionRequest request) {
+                resolveMedia(request,false,true);
+            }
             @Override public void onShowCustomView(View content, CustomViewCallback callback) {
                 if (!closed && app.active() == id) app.fullscreen(content, callback);
                 else callback.onCustomViewHidden();
@@ -87,11 +94,72 @@ final class Page extends WebViewClient {
         scripts(app.prefs());
     }
 
+    private String mediaSite(PermissionRequest request) {
+        if (closed || failed || app.isFinishing() || app.isDestroyed() || request.getOrigin() == null)
+            return null;
+        boolean foreground = app.active() == id && view.isShown() && view.isAttachedToWindow();
+        return MediaPermission.eligible(view.getUrl(),request.getOrigin().toString(),
+                request.getResources(),PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID,foreground);
+    }
+
+    private void requestMedia(PermissionRequest request) {
+        String site = mediaSite(request);
+        if (site == null || !app.hasWindowFocus() || pending != null || site.equals(declined)) {
+            request.deny();
+            return;
+        }
+        pending = request;
+        pendingOrigin = site;
+        final int ticket = generation;
+        prompt = new AlertDialog.Builder(app)
+                .setTitle("¿Permitir vídeo protegido?")
+                .setMessage(site + " solicita un identificador de contenido protegido para obtener licencias de vídeo. Puede reconocer tu dispositivo. El permiso solo vale para este sitio en esta pestaña.")
+                .setPositiveButton("Permitir en esta pestaña", (d,which) ->
+                        resolveMedia(request,ticket == generation,false))
+                .setNegativeButton("Denegar", (d,which) -> resolveMedia(request,false,false))
+                .setOnCancelListener(d -> resolveMedia(request,false,false))
+                .create();
+        prompt.setOnDismissListener(d -> resolveMedia(request,false,false));
+        try {
+            prompt.show();
+            prompt.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
+        } catch (android.view.WindowManager.BadTokenException detached) {
+            resolveMedia(request,false,false);
+        }
+    }
+
+    private void resolveMedia(PermissionRequest request, boolean allow, boolean canceled) {
+        if (request == null || pending != request) return;
+        AlertDialog current = prompt;
+        String site = pendingOrigin;
+        pending = null;
+        prompt = null;
+        pendingOrigin = null;
+        boolean grant = !canceled && allow && site.equals(mediaSite(request));
+        if (current != null) {
+            current.setOnDismissListener(null);
+            current.dismiss();
+        }
+        if (canceled) return; // WebView withdrew this request.
+        if (grant) {
+            request.grant(new String[]{PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID});
+        } else {
+            declined = site;
+            request.deny();
+        }
+    }
+
+    void cancelMediaPrompt() {
+        resolveMedia(pending,false,false);
+    }
+
     void load(String url) {
+        cancelMediaPrompt();
         view.loadUrl(url);
     }
 
     void reload() {
+        cancelMediaPrompt();
         String url = view.getUrl();
         if (url == null || !engine.allowed(url)) return;
         app.renderer("start", url, id);
@@ -99,6 +167,7 @@ final class Page extends WebViewClient {
     }
 
     void stop() {
+        cancelMediaPrompt();
         view.stopLoading();
     }
 
@@ -187,6 +256,8 @@ final class Page extends WebViewClient {
 
     @Override public void onPageStarted(WebView web, String url, Bitmap icon) {
         if (closed) return;
+        cancelMediaPrompt();
+        declined = null;
         generation++;
         failed = false;
         if (!engine.allowed(url)) {
@@ -218,6 +289,7 @@ final class Page extends WebViewClient {
 
     @Override public void onReceivedError(WebView web, WebResourceRequest request, WebResourceError error) {
         if (closed || !request.isForMainFrame()) return;
+        cancelMediaPrompt();
         failed = true;
         app.renderer("finish", "No se pudo cargar la página. Comprueba la red y el enlace HTTPS.", id);
     }
@@ -248,6 +320,7 @@ final class Page extends WebViewClient {
 
     void release() {
         closed = true;
+        cancelMediaPrompt();
         if (view.getParent() instanceof ViewGroup) ((ViewGroup)view.getParent()).removeView(view);
         view.destroy();
     }

@@ -90,7 +90,37 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        if name == "/redirect-test":
+        if name == "/twitch-break":
+            content = "text/html; charset=utf-8"
+            data = Path(__file__).with_name("twitch-break.html").read_bytes()
+            if self.path == "/twitch-break?manual":
+                # A loopback fixture only. The shipped app never allows a local
+                # page to masquerade as Twitch, including in debug builds.
+                policy = (Path(__file__).resolve().parents[2]/"desktop/video.js").read_text(encoding="utf-8")
+                policy = policy.replace("__COSMETIC_HOSTS__", '["www.twitch.tv","m.twitch.tv"]')
+                startup = """<script>
+                  const button = document.createElement("button");
+                  button.style.cssText="font:18px system-ui;padding:12px";
+                  button.textContent="Probar pausa";
+                  document.querySelector("header").replaceChildren(button);
+                  button.onclick=()=>{
+                    button.disabled=true;
+                    window.testBreak(location=>{\n""" + policy + """\n});
+                  };
+                </script>"""
+                data = data.replace(b"</html>",startup.encode()+b"</html>")
+        elif name == "/eme":
+            content = "text/html; charset=utf-8"
+            data = Path(__file__).with_name("eme.html").read_bytes()
+        elif name == "/silence.wav":
+            import wave
+            from io import BytesIO
+            wave_data = BytesIO()
+            with wave.open(wave_data, "wb") as sound:
+                sound.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
+                sound.writeframes(bytes(32000))
+            content, data = "audio/wav", wave_data.getvalue()
+        elif name == "/redirect-test":
             page = """<!doctype html><html lang="es"><meta charset="utf-8">
             <meta name="viewport" content="width=device-width,initial-scale=1">
             <title>Salto entre sitios</title>
@@ -111,7 +141,9 @@ class Handler(BaseHTTPRequestHandler):
               const item = document.createElement(kind);
               item.onload = () => resolve('loaded');
               item.onerror = () => resolve('blocked');
-              item.src = 'http://localhost:{self.server.server_port}'+url;
+              // Keep both requests third-party after crossing the local 302.
+              const peer = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
+              item.src = 'http://'+peer+':{self.server.server_port}'+url;
               document.body.appendChild(item);
             }});
             const ad = n => test('script','/ads/creative.js?attempt='+n);

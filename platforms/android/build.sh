@@ -21,6 +21,9 @@ mkdir -p build/tests/document-start
 javac --release 17 -d build/tests/document-start \
     platforms/android/app/src/main/java/io/github/donttellmeimcute/mochi/DocumentStart.java tests/portable/DocumentStartTest.java
 java -cp build/tests/document-start io.github.donttellmeimcute.mochi.DocumentStartTest
+javac --release 17 -d build/tests/document-start \
+    platforms/android/app/src/main/java/io/github/donttellmeimcute/mochi/MediaPermission.java tests/portable/MediaPermissionTest.java
+java -cp build/tests/document-start io.github.donttellmeimcute.mochi.MediaPermissionTest
 bash tools/native.sh android-arm64
 cp "$core/libmochi_core.so" "$lib/"
 "$bin/aarch64-linux-android28-clang" -std=c11 -Wall -Wextra -Werror -fPIC -shared -O2 \

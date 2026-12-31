@@ -93,6 +93,13 @@ assert.equal(first.presented,0);
 assert.equal(sample(live,"","",false,stream).presented,1);
 assert.equal(sample(live,"","",false,{...stream,getStartDate:()=>new Date(0)}).currentBroadcast,false);
 assert.equal(sample(clip,"","",false,stream).indefinite,false);
+for (const text of [
+    "Podrás ver a este canal justo después de esta pausa publicitaria. Anuncio (0:17)",
+    "Podrás ver el directo justo después de esta\npausa publicitaria",
+    "Quédate para apoyar su stream. Anuncio (0:17)",
+    "You can watch this stream right after this ad break",
+    "Ad (0:09) Learn more"
+]) assert.equal(sample(live,text,"",false,stream).outcome,"ad");
 const before = player.currentTime;
 const data = sample(clip,"","",true);
 assert.equal(data.time,before);

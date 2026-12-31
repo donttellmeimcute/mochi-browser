@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'">
+<title>Capacidades EME</title>
+<style>
+  body{margin:9%;font:18px/1.5 system-ui;background:#fff5f9;color:#5d3149}
+  h1{font-size:22px}
+  output{display:block;padding:12px;background:white;border-radius:10px}
+</style>
+<h1>Vídeo protegido</h1>
+<output>Comprobando el motor web local…</output>
+<p>Prueba de compatibilidad sin identificadores ni datos persistentes. No solicita claves, licencias ni vídeo.</p>
+<script>
+(async()=>{
+  if (location.hostname!=="127.0.0.1" || location.pathname!=="/eme" || window.top!==window) return;
+  const hasEME=typeof navigator.requestMediaKeySystemAccess==="function";
+  async function offered(robustness) {
+    if (!hasEME) return "sin API";
+    const configs=["video/mp4; codecs=\"avc1.42E01E\"","video/webm; codecs=\"vp9\""].map(contentType=>({
+      videoCapabilities:[{contentType,robustness}], sessionTypes:["temporary"],
+      distinctiveIdentifier:"not-allowed", persistentState:"not-allowed"
+    }));
+    try {
+      const access=await navigator.requestMediaKeySystemAccess("com.widevine.alpha",configs);
+      const c=access.getConfiguration();
+      if (access.keySystem!=="com.widevine.alpha" || c.distinctiveIdentifier!=="not-allowed" ||
+          c.persistentState!=="not-allowed" || !c.videoCapabilities.some(v=>v.robustness===robustness))
+        return "sin confirmar";
+      return "compatible";
+    } catch (err) {
+      return err.name==="NotSupportedError" ? "no ofrecido" : "sin confirmar";
+    }
+  }
+  const test=async robustness=>Promise.race([offered(robustness),
+    new Promise(resolve=>setTimeout(()=>resolve("sin confirmar"),9000))]);
+  const hardware=await test("HW_SECURE_ALL");
+  const standard=await test("");
+  window.emeReport={api:hasEME,hardware,standard};
+  document.querySelector("output").textContent="EME completado · Widevine "+standard+
+    " · HW_SECURE_ALL "+hardware;
+  document.title="EME completado";
+})();
+</script>
+</html>

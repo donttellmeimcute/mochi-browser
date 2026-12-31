@@ -37,7 +37,7 @@ namespace Mochi {
 
     internal sealed partial class BrowserWindow {
         static string folder, site;
-        static bool finishing, relaunch, startup, youtube, twitch, localLive;
+        static bool finishing, relaunch, startup, youtube, twitch, localLive, localBreak;
         static long started;
         static readonly Dictionary<string, long> timings = new Dictionary<string, long>();
         static void Measure(string stage) {
@@ -51,6 +51,7 @@ namespace Mochi {
             relaunch = args.Length > 2 && args[2] == "relaunch";
             youtube = args.Length > 2 && args[2] == "youtube";
             localLive = args.Length > 2 && args[2] == "local-hls";
+            localBreak = args.Length > 2 && args[2] == "local-break";
             twitch = args.Length > 2 && (args[2] == "twitch" || args[2] == "directory");
             if (twitch) {
                 directoryTest = args[2] == "directory";
@@ -114,6 +115,12 @@ namespace Mochi {
         }
         async void RunTests() {
             try {
+                if (localBreak) {
+                    await TestLocalBreak();
+                    finishing = true;
+                    Close();
+                    return;
+                }
                 if (localLive) {
                     toolbar.address.Text = site + "/player";
                     toolbar.Submit(toolbar.address);
