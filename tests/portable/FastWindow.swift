@@ -22,8 +22,8 @@ final class StartPage: NSView {
         bar = EmptyTabControls(browser)
         home = HomeSurface(browser:browser,links:Home(browser:browser).links)
         super.init(frame:NSRect(x:0,y:0,width:1140,height:760))
-        addSubview(bar)
         addSubview(home)
+        addSubview(bar)
         refresh()
     }
     required init?(coder: NSCoder) { nil }
@@ -56,6 +56,7 @@ final class QuickWindow: NSObject, NSApplicationDelegate {
         let window = NSWindow(contentRect:frame,styleMask:[.titled,.closable,.miniaturizable,.resizable],
                               backing:.buffered,defer:false)
         self.window = window
+        window.appearance = NSAppearance(named:.aqua)
         window.title = "Mochi"
         window.isReleasedWhenClosed = false
         window.contentMinSize = NSSize(width:730,height:540)
@@ -91,7 +92,9 @@ final class QuickWindow: NSObject, NSApplicationDelegate {
         notifications?.cancel()
         notifications = nil
         let view = NSHostingView(rootView:MainView(browser:browser))
-        view.frame = window.contentView?.bounds ?? .zero
+        let frame = window.contentView?.bounds ?? .zero
+        view.frame = frame
+        view.sizingOptions = []
         view.autoresizingMask = [.width,.height]
         window.contentView = view
     }

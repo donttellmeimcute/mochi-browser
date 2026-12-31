@@ -105,6 +105,8 @@ final class HomeSurface: NSView, NSTextFieldDelegate {
         self.browser = browser
         destinations = links.map { $0.2 }
         super.init(frame:.zero)
+        clipsToBounds = true
+        checks.clipsToBounds = true
         addSubview(checks)
         let foreground = HomeArt()
         foreground.owner = self
@@ -118,7 +120,8 @@ final class HomeSurface: NSView, NSTextFieldDelegate {
         field.font = NSFont.systemFont(ofSize:17)
         field.textColor = plum
         field.placeholderAttributedString = NSAttributedString(string:"Buscar o escribir una URL",
-            attributes:[.foregroundColor:NSColor(srgbRed:0.53,green:0.39,blue:0.47,alpha:1)])
+            attributes:[.font:NSFont.systemFont(ofSize:17),
+                        .foregroundColor:NSColor(srgbRed:0.53,green:0.39,blue:0.47,alpha:1)])
         field.setAccessibilityLabel("Buscar o escribir una URL")
         field.setAccessibilityIdentifier("start-search")
         field.target = self
@@ -230,6 +233,7 @@ final class EmptyTabControls: NSView, NSTextFieldDelegate {
     private let field = NSTextField()
     private var editing = false
     private let settings = NSButton()
+    private let clear = NSButton()
     private let heart = symbol("heart.fill",13,berry)
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { true }
@@ -260,6 +264,8 @@ final class EmptyTabControls: NSView, NSTextFieldDelegate {
         button(NSButton(),"house","Inicio",#selector(home),84,54,17)
         button(NSButton(),"checkmark.shield","Protección",#selector(privacy),122,54,17,berry)
         button(settings,"slider.horizontal.3","Ajustes",#selector(preferences),0,54,17)
+        button(clear,"xmark.circle.fill","Borrar dirección",#selector(clearAddress),0,54,15,berry)
+        clear.isHidden = true
         field.drawsBackground = false
         field.isBezeled = false
         field.usesSingleLineMode = true
@@ -269,20 +275,22 @@ final class EmptyTabControls: NSView, NSTextFieldDelegate {
         field.font = NSFont.systemFont(ofSize:15)
         field.textColor = plum
         field.placeholderAttributedString = NSAttributedString(string:"Buscar o escribir URL",
-            attributes:[.foregroundColor:NSColor(srgbRed:0.49,green:0.33,blue:0.41,alpha:1)])
+            attributes:[.font:NSFont.systemFont(ofSize:15),
+                        .foregroundColor:NSColor(srgbRed:0.49,green:0.33,blue:0.41,alpha:1)])
         field.setAccessibilityIdentifier("address")
         field.setAccessibilityLabel("Barra de direcciones")
         field.delegate = self
         field.target = self
         field.action = #selector(submit)
         addSubview(field)
-        NotificationCenter.default.addObserver(self,selector:#selector(focus),name:.focusMochi,object:nil)
+        NotificationCenter.default.addObserver(self,selector:#selector(focus(_:)),name:.focusMochi,object:nil)
     }
     required init?(coder: NSCoder) { nil }
     override func layout() {
         super.layout()
         settings.frame.origin.x = bounds.width - 46
-        field.frame = NSRect(x:178,y:61,width:max(50,bounds.width-246),height:23)
+        clear.frame.origin.x = bounds.width - 92
+        field.frame = NSRect(x:178,y:61,width:max(50,bounds.width-(clear.isHidden ? 246 : 274)),height:23)
     }
     override func draw(_ rect: NSRect) {
         let milk = NSColor(srgbRed:1,green:0.973,blue:0.985,alpha:1)
@@ -298,20 +306,38 @@ final class EmptyTabControls: NSView, NSTextFieldDelegate {
         pill(slot,19,NSColor(srgbRed:1,green:0.92,blue:0.95,alpha:1))
     }
     func sync() {
-        if !editing && field.stringValue != browser.address { field.stringValue = browser.address }
+        if (!editing || !browser.editing) && field.stringValue != browser.address {
+            field.stringValue = browser.address
+        }
+        let empty = field.stringValue.isEmpty
+        if clear.isHidden != empty { clear.isHidden = empty; needsLayout = true }
     }
     func controlTextDidBeginEditing(_ notification: Notification) {
         editing = true
         browser.editing = true
         needsDisplay = true
     }
-    func controlTextDidChange(_ notification: Notification) { browser.address = field.stringValue }
+    func controlTextDidChange(_ notification: Notification) {
+        browser.editing = true
+        browser.address = field.stringValue
+        sync()
+    }
     func controlTextDidEndEditing(_ notification: Notification) {
         editing = false
         browser.editing = false
         needsDisplay = true
     }
-    @objc private func focus() { window?.makeFirstResponder(field); field.selectText(nil) }
+    @objc private func focus(_ note: Notification) {
+        guard let window else { return }
+        window.makeFirstResponder(field)
+        field.selectText(nil)
+    }
+    @objc private func clearAddress() {
+        field.stringValue = ""
+        browser.address = ""
+        sync()
+        window?.makeFirstResponder(field)
+    }
     @objc private func closeTab() { browser.send("close") }
     @objc private func newTab() { browser.send("new") }
     @objc private func home() { browser.send("home") }

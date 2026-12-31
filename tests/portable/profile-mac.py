@@ -24,6 +24,20 @@ ui = replace(ui, "        GeometryReader { geo in", """        if LaunchTrace.mo
         GeometryReader { geo in""")
 ui = replace(ui, "        }.background(Wallpaper())", "        }.background(Wallpaper())\n        }")
 sample += "\n" + (root / "tests/portable/FastWindow.swift").read_text()
+ui = replace(ui, 'NSBezierPath(rect:dirtyRect).fill()', '''NSBezierPath(rect:bounds).addClip()
+        NSBezierPath(rect:bounds).fill()''')
+sample = replace(sample, "backing:.buffered,defer:false", 'backing:.buffered,defer:LaunchTrace.mode == "compact"')
+sample = replace(sample, "        configureMenus()", '''        if LaunchTrace.mode != "compact" { configureMenus() }''')
+sample = replace(sample, "        browser.prepareIfNeeded()", '''        if LaunchTrace.mode == "compact" { configureMenus() }
+        browser.prepareIfNeeded()''')
+for needle, step in [
+        ("        let frame = NSRect(x:0,y:0,width:1140,height:760)", "launched"),
+        ("        self.window = window", "windowCreated"), ("        window.setFrameAutosaveName", "placement"),
+        ("        bar = EmptyTabControls(browser)", "beforeBar"), ("        home = HomeSurface(", "beforeHome"),
+        ("        addSubview(home)", "assembled"), ("        window.makeKeyAndOrderFront(nil)", "show"),
+        ("        NSApp.activate(ignoringOtherApps:true)", "activated"),
+        ("        let bar = NSMenu()", "menu"), ("        NSApp.windowsMenu = win", "menuReady")]:
+    sample = replace(sample, needle, f'        LaunchTrace.mark("{step}")\n' + needle)
 ui = replace(ui, "    private var status: String", "    fileprivate var status: String")
 ui = replace(ui, "            MainView(browser:browser)", """            if LaunchTrace.mode == "simple" && browser.canShowFirstTab {
                 WrappedStart(browser:browser)
@@ -56,7 +70,7 @@ enum LaunchTrace {
 struct ProfileEntry {
     @MainActor static func main() {
         LaunchTrace.mark("main")
-        if LaunchTrace.mode == "appkit" {
+        if ["appkit","compact"].contains(LaunchTrace.mode) {
             let app = NSApplication.shared
             let delegate = QuickWindow()
             app.setActivationPolicy(.regular)
@@ -96,7 +110,14 @@ qa = replace(qa, '            send("new")', '''            #if os(macOS)
             }
             try check(address.frame.width > 350,"Barra demasiado corta")
             NotificationCenter.default.post(name:.focusMochi, object:nil)
-            try check(address.currentEditor() != nil, "Atajo de la barra de direcciones")
+            guard let editor = address.currentEditor() as? NSTextView,
+                  let clear = bar.subviews.compactMap({ $0 as? NSButton }).first(where: { $0.title == "Borrar dirección" }) else {
+                throw Problem(description:"Atajo de la barra de direcciones")
+            }
+            editor.insertText("hola",replacementRange:NSRange(location:0,length:0))
+            try check(!clear.isHidden && self.address == "hola","Escritura en la barra")
+            clear.performClick(nil)
+            try check(clear.isHidden && self.address.isEmpty && address.stringValue.isEmpty,"Borrar dirección")
             plus.performClick(nil)
             try check(current?.id == 2,"Nueva pestaña")
             #else
@@ -149,7 +170,7 @@ runner = replace(runner, "        program.waitUntilExit()", """        program.w
         print("Measure",mode,index,lines.joined(separator:" "))""")
 runner = replace(runner, "6.0 : 0.75", "3.0 : 1.25")
 runner += """
-let modes = ["baseline", "simple", "appkit"]
+let modes = ["baseline", "appkit", "compact"]
 let orders = [[0,1,2], [1,2,0], [2,0,1], [0,2,1], [2,1,0], [1,0,2]]
 var times: [String:[Double]] = [:]
 for iteration in 0...12 {
