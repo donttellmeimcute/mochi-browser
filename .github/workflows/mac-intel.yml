@@ -61,9 +61,17 @@ jobs:
           codesign --verify --deep --strict "$app"
           xcrun swiftc -O "$project/measure.swift" -o build/profile-launch
           build/profile-launch "$app/Contents/MacOS/Mochi" build/captures/mac/profile.json
+      - name: Probar el campo de búsqueda y los botones de la variante nativa
+        run: |
+          test ! -e build/captures/reference
+          mv build/captures/mac build/captures/reference
+          test ! -e build/captures/mac/result.txt
+          export MOCHI_TEST_PROJECT="$PWD/build/Mochi Intel/Mochi.xcodeproj"
+          export MOCHI_COMPARE=native
+          bash platforms/apple/test.sh mac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: "!cancelled()"
         with:
           name: pantallas-intel
-          path: build/captures/mac
+          path: build/captures
           if-no-files-found: warn

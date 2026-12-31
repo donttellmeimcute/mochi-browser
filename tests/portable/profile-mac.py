@@ -17,6 +17,12 @@ source = folder / "Sources/MochiApp.swift"
 browser = folder / "Sources/Browser.swift"
 ui = source.read_text()
 model = browser.read_text()
+sample = (root / "tests/portable/MacHome.swift").read_text()
+ui = replace(ui, "        GeometryReader { geo in", """        if LaunchTrace.mode != "baseline" {
+            DesktopHome(browser:browser,links:links,status:status)
+        } else {
+        GeometryReader { geo in""")
+ui = replace(ui, "        }.background(Wallpaper())", "        }.background(Wallpaper())\n        }")
 ui = replace(ui, "@main\nstruct MochiApp: App", "struct MochiApp: App")
 ui = replace(ui, "override func draw(_ dirtyRect: NSRect) {",
              'override func draw(_ dirtyRect: NSRect) {\n        defer { LaunchTrace.mark("draw") }')
@@ -26,8 +32,8 @@ ui += """
 @MainActor
 enum LaunchTrace {
     static let settings = ProcessInfo.processInfo.environment
-    static let mode = settings["MOCHI_COMPARE"]!
-    static let start = Double(settings["MOCHI_BEGIN"]!)!
+    static let mode = settings["MOCHI_COMPARE"] ?? "native"
+    static let start = Double(settings["MOCHI_BEGIN"] ?? "") ?? ProcessInfo.processInfo.systemUptime
     static var seen = Set<String>()
     static func mark(_ name: String) {
         let stamp = ProcessInfo.processInfo.systemUptime
@@ -85,13 +91,45 @@ model = replace(model, "private func scheduleRules() {", """private func afterWi
 
     private func scheduleRules() {""")
 model = replace(model, "#else\n        scheduleRules()\n        #endif",
-                '#else\n        if LaunchTrace.mode == "baseline" { scheduleRules() } else { afterWindow() }\n        #endif')
+                '#else\n        if LaunchTrace.mode != "deferred" { scheduleRules() } else { afterWindow() }\n        #endif')
 model = replace(model, 'self.compileRules(prefs)', 'LaunchTrace.mark("rules")\n            self.compileRules(prefs)')
 model = replace(model, 'func accept(_ filter: WKContentRuleList?) {',
                 'LaunchTrace.mark("store")\n        func accept(_ filter: WKContentRuleList?) {')
 model = replace(model, 'ready = true', 'ready = true\n            LaunchTrace.mark("ready")')
-source.write_text(ui)
+source.write_text(ui + "\n" + sample)
 browser.write_text(model)
+qa_file = folder / "Sources/LocalTest.swift"
+qa = qa_file.read_text()
+qa = replace(qa, '            send("go",url)', '''            #if os(macOS)
+            try await Task.sleep(nanoseconds:450_000_000)
+            func findHome(_ view: NSView) -> HomeSurface? {
+                if let screen = view as? HomeSurface { return screen }
+                for child in view.subviews {
+                    if let screen = findHome(child) { return screen }
+                }
+                return nil
+            }
+            let windows = NSApp.windows.filter { $0.isVisible && $0.frame.width > 700 }
+            guard let root = windows.first?.contentView, let home = findHome(root),
+                  let input = home.subviews.compactMap({ $0 as? NSTextField }).first else {
+                throw Problem(description:"Buscador de inicio no disponible")
+            }
+            let buttons = home.subviews.compactMap { $0 as? NSButton }
+            try check(buttons.count == 8,"Faltan controles en el inicio")
+            try check(home.bounds.width >= 700 && input.frame.width >= 400,"Campo de búsqueda recortado")
+            if let privacy = buttons.first(where:{ $0.title=="Privacidad" }) {
+                privacy.performClick(nil)
+                try check(reply?.sheet.name == "privacy","Acceso de privacidad")
+                dismissPanel()
+            } else { throw Problem(description:"Falta el acceso de privacidad") }
+            try await Task.sleep(nanoseconds:550_000_000)
+            input.stringValue = url
+            try check(input.sendAction(input.action,to:input.target),"Acción del buscador")
+            print("PASS native shortcuts, privacy and real address control")
+            #else
+            send("go",url)
+            #endif''')
+qa_file.write_text(qa)
 
 runner = (root / 'tests/portable/mac_startup.swift').read_text()
 runner = runner.split("var times: [Double]")[0]
@@ -109,7 +147,7 @@ runner = replace(runner, "        program.waitUntilExit()", """        program.w
         print("Measure",mode,index,lines.joined(separator:" "))""")
 runner = replace(runner, "6.0 : 0.75", "3.0 : 1.25")
 runner += """
-let modes = ["baseline", "deferred", "hosted"]
+let modes = ["baseline", "deferred", "native"]
 var times: [String:[Double]] = [:]
 for iteration in 0...9 {
     for i in 0..<3 {
