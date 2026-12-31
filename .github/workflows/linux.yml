@@ -1,0 +1,29 @@
+name: Linux · WebKitGTK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instalar entorno de pruebas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gir1.2-webkit2-4.1 gir1.2-gtk-3.0 python3-gi python3-gi-cairo xvfb xauth dbus-x11 fonts-dejavu-core
+          compiler=$(bash tools/install-blood.sh)
+          echo "$compiler" >> "$GITHUB_PATH"
+      - name: Generar recursos locales
+        run: |
+          python3 tests/portable/test_rules.py
+          bash platforms/linux/stage.sh
+      - name: Reproducir solicitudes locales en WebKit
+        run: dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/portable/webkit_smoke.py build/mochi-linux
