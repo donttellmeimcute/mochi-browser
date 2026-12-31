@@ -60,6 +60,10 @@ print(device["name"], "iOS", ".".join(map(str,version)), file=sys.stderr)
 print(device["udid"])')"
 python3 -c 'import subprocess,sys; subprocess.run(["xcrun","simctl","bootstatus",sys.argv[1],"-b"],check=True,timeout=900)' "$phone"
 destination="platform=iOS Simulator,id=$phone"
+measure_control() {
+    bash "$root/tests/ios-launch/measure.sh" "$qa" "$destination"
+}
+if [[ "${MOCHI_LAUNCH_CONTROL:-}" == first ]]; then measure_control; fi
 xcodebuild -quiet build-for-testing -project Mochi.xcodeproj -scheme Integration \
     -configuration Release -derivedDataPath "$qa/DD" -destination "$destination" \
     -parallel-testing-enabled NO
@@ -78,3 +82,4 @@ xcrun xcresulttool get test-results summary --path "$qa/Suite.xcresult" > "$root
 if xcrun xcresulttool get test-results metrics --path "$qa/Suite.xcresult" > "$root/build/iphone-qa/metrics.json"; then
     head -c 1500 "$root/build/iphone-qa/metrics.json"
 fi
+if [[ "${MOCHI_LAUNCH_CONTROL:-}" == last ]]; then measure_control; fi

@@ -8,6 +8,14 @@ final class ReleaseTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
+        #if MOCHI_LAUNCH_CONTROL
+        let input = app.textFields["control-field"]
+        XCTAssertTrue(input.waitForExistence(timeout:45))
+        input.tap()
+        input.typeText("Mochi")
+        XCTAssertEqual(input.value as? String, "Mochi")
+        print("PASS iOS launch control: native text field")
+        #else
         XCTAssertTrue(app.textFields["start-search"].waitForExistence(timeout:45))
         XCTAssertTrue(app.buttons["rules-ready"].waitForExistence(timeout:120))
         let input = app.textFields["start-search"]
@@ -19,6 +27,7 @@ final class ReleaseTests: XCTestCase {
         app.buttons["Protección"].firstMatch.tap()
         XCTAssertTrue(app.switches.firstMatch.waitForExistence(timeout:10))
         print("PASS delivered iPhone app: home, controls, WebKit, script and pixel filter")
+        #endif
         app.terminate()
     }
 

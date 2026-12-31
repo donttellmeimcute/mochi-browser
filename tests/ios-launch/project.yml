@@ -1,0 +1,45 @@
+name: LaunchControl
+options:
+  deploymentTarget:
+    iOS: "17.4"
+settings:
+  base:
+    GENERATE_INFOPLIST_FILE: YES
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    ARCHS: arm64
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: "1.0"
+targets:
+  Control:
+    type: application
+    platform: iOS
+    sources:
+      - Control.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.donttellmeimcute.MochiLaunchControl
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+  ControlTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - ReleaseTests.swift
+    dependencies:
+      - target: Control
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.donttellmeimcute.MochiLaunchControlTests
+        TEST_TARGET_NAME: Control
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) MOCHI_LAUNCH_CONTROL"
+schemes:
+  ControlSuite:
+    build:
+      targets:
+        Control: all
+        ControlTests: [test]
+    test:
+      config: Release
+      targets:
+        - ControlTests

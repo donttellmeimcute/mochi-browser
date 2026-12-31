@@ -9,6 +9,14 @@ on:
         options:
           - current
           - xcode-26.3
+      control:
+        description: Medir también la apertura de una pantalla mínima de UIKit
+        type: choice
+        default: disabled
+        options:
+          - disabled
+          - first
+          - last
 permissions:
   contents: read
 jobs:
@@ -49,6 +57,7 @@ jobs:
       - name: Verificar la interfaz y medir el arranque en Release
         env:
           MOCHI_IOS_MAJOR: "26"
+          MOCHI_LAUNCH_CONTROL: ${{ inputs.control }}
         run: |
           bash platforms/apple/build.sh simulator
           bash platforms/apple/test-delivered.sh
@@ -58,6 +67,7 @@ jobs:
           name: MochiPhone-QA
           path: |
             build/iphone-qa/*.json
+            build/iphone-qa/control/*.json
             build/captures/simulator/*.png
             build/captures/simulator/result.txt
           if-no-files-found: warn
