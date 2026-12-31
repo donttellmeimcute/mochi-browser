@@ -1,5 +1,9 @@
 # Pruebas en cada plataforma
 
+La [prueba pública de iPhone](../../.github/workflows/ios-public-test.yml) se ejecuta a petición desde GitHub Actions. Abre cinco vídeos de YouTube y diez canales de Twitch con WebKit en la misma pestaña y en un almacén temporal. Usa únicamente una copia de depuración del proyecto. El observador de vídeo se queda fuera del navegador distribuido.
+
+La prueba emite una única petición de reproducción silenciada por página. Si el servicio exige autenticación, consentimiento o verificación, o avisa sobre el bloqueador, se detiene esa serie. El resultado queda incompleto si falta un vídeo, se observa publicidad o no se confirma la emisión en directo y su avance. La muestra de cada directo dura al menos 30 segundos una vez iniciada la reproducción. El informe guarda identificadores públicos y medidas de reproducción. No registra el contenido de las páginas. La ausencia de señales visibles no demuestra que se hayan servido anuncios ni que todos se hayan bloqueado.
+
 Los escenarios locales cargan dos orígenes de bucle local. `fixture.py` publica una página con un script de control, otro que representa un anuncio y una imagen que representa un píxel de seguimiento. Con protección activa se exige que cargue el control y se bloqueen los otros dos. La pausa por sitio permite los tres. Al reactivar la protección se comprueba de nuevo el bloqueo.
 
 En Android, `/meter` crea de forma explícita una solicitud de script y otra de imagen. Se comprueba que el panel muestre un bloqueo de cada categoría. Al repetir una vez la solicitud del mismo anuncio, la prueba exige dos solicitudes publicitarias bloqueadas y una de seguimiento. Se repite el escenario tras dos recargas. El servidor cuenta cuántas peticiones llegaron y se exige que ninguna de las solicitudes del contador lo alcance. El HTML que referencia un recurso directamente puede dar lugar a más de un intento de WebView.

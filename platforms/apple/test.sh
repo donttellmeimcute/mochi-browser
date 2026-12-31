@@ -56,7 +56,9 @@ print(device["udid"])')"
 else
     exit 2
 fi
-for i in {1..115}; do
+limit="${MOCHI_TEST_LIMIT:-115}"
+[[ "$limit" =~ ^[1-9][0-9]{0,3}$ ]] && ((limit <= 2100)) || exit 2
+for ((i=0; i<limit; i++)); do
     if [[ -s "$sourceDir/result.txt" ]]; then break; fi
     if [[ "$variant" == mac ]]; then kill -0 "$mochi_pid" || break; fi
     sleep 1

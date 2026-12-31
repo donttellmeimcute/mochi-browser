@@ -1,0 +1,42 @@
+name: Vídeo público en el simulador de iPhone
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  playback:
+    runs-on: macos-15
+    timeout-minutes: 65
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      MOCHI_IOS_MAJOR: "26"
+      MOCHI_TEST_LIMIT: "1830"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verificar los límites del observador de vídeo
+        run: node tests/ios-media/test-probe.cjs
+      - name: Preparar una copia temporal con el observador de pruebas
+        run: |
+          xcodebuild -version
+          export PATH="$(bash tools/install-blood.sh):$PATH"
+          bash platforms/apple/prepare.sh
+          bash platforms/apple/build.sh project
+          mkdir -p build/public-video
+          ditto -x -k dist/Mochi-0.2.0-Xcode.zip build/public-video
+          cp tests/ios-media/PublicVideo.swift build/public-video/Sources/LocalTest.swift
+          cp tests/ios-media/probe.js build/public-video/Generated/MochiData/qa-public.js
+          echo "MOCHI_TEST_PROJECT=$PWD/build/public-video/Mochi.xcodeproj" >> "$GITHUB_ENV"
+      - name: Intentar cinco vídeos y diez directos con un único perfil temporal
+        run: bash platforms/apple/test.sh simulator
+      - name: Resumir el avance y los límites de cada reproducción
+        if: "!cancelled()"
+        run: python3 tests/ios-media/report.py build/captures/simulator/public-media.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled()"
+        with:
+          name: iPhone-public-video
+          path: build/captures/simulator/public-media.json
+          retention-days: 5
+          if-no-files-found: warn
