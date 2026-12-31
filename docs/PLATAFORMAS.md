@@ -73,6 +73,15 @@ Los tiempos corresponden a equipos de GitHub Actions y a las versiones indicadas
 
 Linux mide desde el lanzamiento de Python hasta el primer dibujo de GTK con la barra de búsqueda visible. También registra el tiempo total hasta que WebKitGTK tiene listas todas las reglas. En Mac se inicia el binario de distribución extraído y se comprueba que el sistema informe de una ventana visible de ese proceso, de al menos 700 × 520 puntos. Cada muestra parte de un proceso nuevo. No se mide la descarga ni la verificación inicial de una aplicación en cuarentena por macOS.
 
+Después de los cambios de inicio para iPhone volvimos a probar el código compartido en Mac. Los dos equipos ejecutaron [el mismo ZIP universal](plataformas/arranque-mac-actualizado.json) generado desde la rama principal. La tabla anterior conserva los tiempos del ZIP de la publicación original.
+
+| Mac | Primera ventana | Mediana de 7 reaperturas | Reaperturas por debajo de 500 ms |
+| --- | ---: | ---: | ---: |
+| [Apple Silicon](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53026530508) | 1.545,3 ms | 351,0 ms | 6 de 7 |
+| [Intel](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53030890946) | 1.999,3 ms | 584,3 ms | 0 de 7 |
+
+En ambas arquitecturas pasaron las pruebas locales de WebKit con 102.353 reglas, la pausa para una página, el lector, las pestañas, los favoritos, el historial y el vídeo. Los equipos de GitHub Actions pueden variar entre ejecuciones.
+
 ### Android
 
 | Emulador | Primera apertura tras instalar | Mediana de 3 reinicios con el proceso cerrado | Mediana de 3 retornos con el proceso abierto |
@@ -97,6 +106,17 @@ Cada fila corresponde a un simulador de iPhone 17 Pro ARM64. Medimos cinco apert
 | [iOS 26.5](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53023260193) | 4 → 3 | 3.720,1 ms | 3.169,4 ms | 14,8 % |
 
 Ninguna de las [20 aperturas](plataformas/arranque-iphone-26.json) bajó de 500 ms. La prueba de navegación local de la compilación 4 verificó las 102.353 reglas de WebKit, la pausa por sitio, el lector, las pestañas, los favoritos, el historial y la reproducción de vídeo. Los resultados del simulador no permiten estimar el tiempo en un teléfono físico.
+
+Para conocer el efecto del simulador medimos también una [aplicación mínima de UIKit](../tests/ios-launch/Control.swift) con un campo de texto. XCTest escribió en él antes de tomar las muestras. En cada equipo se usó el mismo simulador para las dos aplicaciones, con cinco aperturas de cada una en modo Release.
+
+| Simulador | Orden | Mediana del control | Mediana de Mochi 0.2.0 (4) |
+| --- | --- | ---: | ---: |
+| [iOS 26.2](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53028838452) | Control → Mochi | 3.802,4 ms | 3.512,9 ms |
+| [iOS 26.5](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53027484295) | Mochi → Control | 2.613,7 ms | 3.395,5 ms |
+
+La menor de las [diez mediciones del control](plataformas/control-iphone-26.json) fue de 2.506,9 ms. El orden de las medianas cambió de un equipo a otro, así que no restamos un supuesto tiempo fijo del sistema. Para comprobar el objetivo de 500 ms en un iPhone hace falta medir en el dispositivo.
+
+En iOS 26.2 también verificamos la variante Release con [dos orígenes locales](../tests/portable/graphics.html). Canvas devolvió lecturas estables, los recortes coincidieron con la imagen completa y el patrón se mantuvo al recargar la página. Al cambiar el origen del dibujo, el patrón cambió. Esta prueba cubre Canvas 2D y deja fuera otras técnicas de identificación.
 
 Las cifras entre sistemas operativos miden hitos distintos. Consulta el método de cada plataforma antes de compararlas con el objetivo de 500 ms.
 

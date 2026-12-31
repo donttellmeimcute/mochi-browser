@@ -1,0 +1,82 @@
+{
+  "metric": "XCTApplicationLaunchMetric(waitUntilResponsive: true)",
+  "configuration": "Release",
+  "runs": [
+    {
+      "workflow_run": 53028838452,
+      "artifact_sha256": "c747897d199a4f3a7081d71bc3184146d36a8738bc1db0cd16072b62708fef6f",
+      "device": {
+        "platform": "iOS Simulator",
+        "architecture": "arm64",
+        "osVersion": "26.2",
+        "deviceName": "iPhone 17 Pro"
+      },
+      "measurements": [
+        {
+          "test": "UIKit",
+          "samples_ms": [
+            3976.849,
+            2863.843,
+            2681.745,
+            3802.383,
+            4150.853
+          ],
+          "median_ms": 3802.383,
+          "mean_ms": 3495.135,
+          "below_500ms": 0
+        },
+        {
+          "test": "Mochi 0.2.0 (4)",
+          "samples_ms": [
+            3380.942,
+            3336.121,
+            4022.616,
+            3900.905,
+            3512.923
+          ],
+          "median_ms": 3512.923,
+          "mean_ms": 3630.701,
+          "below_500ms": 0
+        }
+      ]
+    },
+    {
+      "workflow_run": 53027484295,
+      "artifact_sha256": "221e075fba9df2b9be9c38f4dfe8c398de3ecfd9bea694896a00cc30e95629fc",
+      "device": {
+        "platform": "iOS Simulator",
+        "architecture": "arm64",
+        "osVersion": "26.5",
+        "deviceName": "iPhone 17 Pro"
+      },
+      "measurements": [
+        {
+          "test": "Mochi 0.2.0 (4)",
+          "samples_ms": [
+            3395.533,
+            3188.421,
+            3456.53,
+            3485.243,
+            3296.274
+          ],
+          "median_ms": 3395.533,
+          "mean_ms": 3364.401,
+          "below_500ms": 0
+        },
+        {
+          "test": "UIKit",
+          "samples_ms": [
+            2506.899,
+            2869.502,
+            2613.688,
+            2557.617,
+            3605.532
+          ],
+          "median_ms": 2613.688,
+          "mean_ms": 2830.648,
+          "below_500ms": 0
+        }
+      ]
+    }
+  ]
+}

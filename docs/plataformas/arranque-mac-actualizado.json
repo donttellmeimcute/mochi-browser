@@ -1,0 +1,41 @@
+{
+  "build_commit": "2bffb03291587c514e1ebd803732d829fc10e769",
+  "version": "0.2.0",
+  "github_artifact_sha256": "d89a4a91f880fc69196fdba1b7194782d212044d42adea4f9153ac9edc393323",
+  "mac_zip_sha256": "a2fbf398b2bd94e4ec8c6398490d1d193a6569834a71102a04ea03826cb27c8a",
+  "platform": "macOS",
+  "runs": [
+    {
+      "workflow_run": 53026530508,
+      "architecture": "arm64",
+      "first_window_ms": 1545.3,
+      "median_restart_ms": 351,
+      "restart_windows_ms": [
+        448.7,
+        287.8,
+        264.3,
+        351,
+        531.9,
+        401.1,
+        325.3
+      ],
+      "restarts_below_500ms": 6
+    },
+    {
+      "workflow_run": 53030890946,
+      "architecture": "x86_64",
+      "first_window_ms": 1999.3,
+      "median_restart_ms": 584.3,
+      "restart_windows_ms": [
+        552.4,
+        1005.7,
+        613,
+        584.3,
+        782.9,
+        571.3,
+        551.5
+      ],
+      "restarts_below_500ms": 0
+    }
+  ]
+}
