@@ -16,14 +16,14 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyProduct("Mochi Browser")]
-[assembly: AssemblyVersion("0.1.2.0")]
-[assembly: AssemblyFileVersion("0.1.2.0")]
+[assembly: AssemblyVersion("0.1.3.0")]
+[assembly: AssemblyFileVersion("0.1.3.0")]
 #if QA
 [assembly: AssemblyTitle("Mochi Browser · Pruebas locales")]
-[assembly: AssemblyInformationalVersion("0.1.2-qa")]
+[assembly: AssemblyInformationalVersion("0.1.3-qa")]
 #else
 [assembly: AssemblyTitle("Mochi Browser")]
-[assembly: AssemblyInformationalVersion("0.1.2")]
+[assembly: AssemblyInformationalVersion("0.1.3")]
 #endif
 
 namespace Mochi {

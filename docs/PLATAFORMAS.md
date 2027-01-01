@@ -1,12 +1,12 @@
 # Pruebas de Mochi 0.2.0
 
-**Revisión actual** · [Resultados de preview 6](ACTUALIZACION.md) · [Descargas actualizadas](../README.md#elige-tu-plataforma). Este informe conserva las mediciones anteriores.
+**Revisión actual** · [Resultados y cambios](ACTUALIZACION.md) · [Descargas actualizadas](../README.md#elige-tu-plataforma). Este informe conserva las mediciones anteriores.
 
 31 de diciembre de 2026, UTC. Esta página recoge las compilaciones que originan los archivos de [GitHub Releases](https://github.com/donttellmeimcute/mochi-browser/releases/tag/v0.2.0). Los registros de tiempo se conservan junto a las capturas. Los enlaces de la tabla de resultados llevan a las ejecuciones de GitHub Actions. Las pruebas de Windows 0.1.0 tienen un [informe independiente](PRUEBAS.md).
 
 ## Comprobar la descarga
 
-Descarga [SHA256SUMS.txt](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0-preview.6/SHA256SUMS.txt) de preview 6 y el archivo que corresponda a tu equipo. Si tienes un paquete anterior, emplea el manifiesto de su misma versión. En la carpeta de descargas ejecuta el comando de tu sistema. Compara los 64 caracteres del resultado con la línea del mismo nombre en el manifiesto. Si difieren, descarta el archivo. La coincidencia permite detectar cambios en la descarga. La suma del archivo no sustituye la firma de una aplicación.
+Descarga [SHA256SUMS.txt](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0-preview.7/SHA256SUMS.txt) de preview 7 y el archivo que corresponda a tu equipo. Si tienes un paquete anterior, emplea el manifiesto de su misma versión. En la carpeta de descargas ejecuta el comando de tu sistema. Compara los 64 caracteres del resultado con la línea del mismo nombre en el manifiesto. Si difieren, descarta el archivo. La coincidencia permite detectar cambios en la descarga. La suma del archivo no sustituye la firma de una aplicación.
 
 | Sistema | Ejemplo para un archivo |
 | --- | --- |
@@ -14,8 +14,8 @@ Descarga [SHA256SUMS.txt](https://github.com/donttellmeimcute/mochi-browser/rele
 | Proyecto de iPhone en Mac | `shasum -a 256 Mochi-0.2.0-Xcode.zip` |
 | APK descargado en Linux | `sha256sum Mochi-0.2.0-android-arm64.apk` |
 | Linux | `sha256sum "mochi-browser_0.2.0-2_$(dpkg --print-architecture).deb"` |
-| Windows PowerShell, instalador | `Get-FileHash .\Mochi-0.1.2-windows-x64.msi -Algorithm SHA256` |
-| Windows PowerShell, portátil | `Get-FileHash .\Mochi-0.1.2-windows-x64.zip -Algorithm SHA256` |
+| Windows PowerShell, instalador | `Get-FileHash .\Mochi-0.1.3-windows-x64.msi -Algorithm SHA256` |
+| Windows PowerShell, portátil | `Get-FileHash .\Mochi-0.1.3-windows-x64.zip -Algorithm SHA256` |
 
 ## Qué comprobamos en la primera publicación
 
@@ -169,7 +169,7 @@ Las cifras entre sistemas operativos miden hitos distintos. Consulta el método 
 <details>
 <summary>Descargas de la publicación inicial del 31 de diciembre de 2026</summary>
 
-Esta edición precede al cambio de Twitch. Para actualizar, usa los [paquetes de preview 6](../README.md#elige-tu-plataforma).
+Esta edición precede al cambio de Twitch. Para actualizar, usa los [paquetes de preview 7](../README.md#elige-tu-plataforma).
 
 - [Mochi-0.2.0-macOS-universal.zip](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0/Mochi-0.2.0-macOS-universal.zip)
 - [Mochi-0.2.0-Xcode.zip](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0/Mochi-0.2.0-Xcode.zip)

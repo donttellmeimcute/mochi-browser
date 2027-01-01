@@ -72,6 +72,7 @@
 
     <WixVariable Id="WixUIBannerBmp" Value="$(var.Work)\banner.bmp" />
     <WixVariable Id="WixUIDialogBmp" Value="$(var.Work)\welcome.bmp" />
+    <Binary Id="MochiSide" SourceFile="$(var.Work)\side.bmp" />
     <UIRef Id="WixUI_Common" />
     <UI>
       <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" />
@@ -81,16 +82,18 @@
       <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
       <Property Id="WixUI_Mode" Value="Minimal" />
       <Dialog Id="MochiSetup" Width="370" Height="270" Title="Instalar Mochi Browser">
-        <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="yes" Text="!(loc.WelcomeDlgBitmap)" />
-        <Control Id="Title" Type="Text" X="135" Y="19" Width="225" Height="25" Transparent="yes" NoPrefix="yes"
+        <!-- Keep the bitmap outside all native controls. Otherwise Windows
+             may draw it over the checkbox until the first focus change. -->
+        <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="119" Height="234" TabSkip="yes" Text="MochiSide" />
+        <Control Id="Title" Type="Text" X="135" Y="19" Width="225" Height="25" NoPrefix="yes"
                  Text="{\MochiTitle}Mochi Browser" />
-        <Control Id="Version" Type="Text" X="136" Y="47" Width="209" Height="14" Transparent="yes"
+        <Control Id="Version" Type="Text" X="136" Y="47" Width="209" Height="14"
                  Text="Versión [ProductVersion]   ·   Windows x64" />
-        <Control Id="Body" Type="Text" X="136" Y="74" Width="212" Height="41" Transparent="yes"
+        <Control Id="Body" Type="Text" X="136" Y="74" Width="212" Height="41"
                  Text="Mochi se instalará solo para tu cuenta. Podrás abrirlo desde el menú Inicio." />
-        <Control Id="Path" Type="Text" X="136" Y="115" Width="212" Height="33" Transparent="yes" NoPrefix="yes"
+        <Control Id="Path" Type="Text" X="136" Y="115" Width="212" Height="33" NoPrefix="yes"
                  Text="[AppDir]" />
-        <Control Id="Note" Type="Text" X="136" Y="151" Width="212" Height="39" Transparent="yes"
+        <Control Id="Note" Type="Text" X="136" Y="151" Width="212" Height="39"
                  Text="Cierra Mochi antes de continuar. Tus favoritos y ajustes se guardan por separado." />
         <Control Id="Desktop" Type="CheckBox" X="136" Y="197" Width="218" Height="22"
                  Property="MOCHI_DESKTOP" CheckBoxValue="1" Text="Crear un acceso directo en el escritorio" />

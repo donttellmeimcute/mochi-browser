@@ -1,8 +1,10 @@
-# Mochi 0.2.0 preview 6
+# Mochi 0.2.0 preview 7
 
-[Instalador para Windows x64](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0-preview.6/Mochi-0.1.2-windows-x64.msi) · [Todas las descargas](../README.md#elige-tu-plataforma) · [Verificar SHA-256](PLATAFORMAS.md#comprobar-la-descarga)
+[Instalador para Windows x64](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0-preview.7/Mochi-0.1.3-windows-x64.msi) · [Todas las descargas](../README.md#elige-tu-plataforma) · [Verificar SHA-256](PLATAFORMAS.md#comprobar-la-descarga)
 
-La edición de Windows es la 0.1.2. En el resto de plataformas se mantiene el número 0.2.0 con nuevas compilaciones. Esta revisión incluye un filtro de pausas de Twitch, el instalador de Windows y controles de vídeo protegido. Las mediciones y pruebas son del 31 de diciembre de 2026 en UTC.
+El instalador de **Windows 0.1.3** muestra la casilla para crear el acceso del escritorio desde el primer momento. En 0.1.2 la ilustración podía taparla hasta que se pulsaba Tab. Para actualizar, cierra Mochi y abre el nuevo MSI. [Cómo instalar y actualizar](WINDOWS.md#instalar-y-actualizar).
+
+Los paquetes para los demás sistemas conservan los archivos de preview 6. Las pruebas de vídeo y arranque que siguen se hicieron el 31 de diciembre de 2026 en UTC. Se indica la versión que se midió en cada caso.
 
 ## Twitch
 

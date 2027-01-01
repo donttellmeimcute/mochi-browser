@@ -94,6 +94,16 @@ def inspect(path, expected):
         assert sorted(shortcuts) == [(d, "[AppDir]Mochi.exe", "AppDir")
                                      for d in ["DesktopFolder", "ProgramMenuFolder"]]
         assert all(not f for f, in query(db, "RemoveFile", "FileName"))
+        controls = {name: (kind, int(x), int(y), int(x)+int(w), int(y)+int(h))
+                    for dialog,name,kind,x,y,w,h in query(db,"Control","Dialog_","Control","Type","X","Y","Width","Height")
+                    if dialog == "MochiSetup"}
+        assert controls["Desktop"][0] == "CheckBox" and controls["Go"][0] == "PushButton"
+        assert controls["Art"][0] == "Bitmap"
+        for name, (kind, left, top, right, bottom) in controls.items():
+            if kind in ("Text","CheckBox","PushButton"):
+                assert controls["Art"][3] <= left, (name, "setup illustration overlaps control")
+                assert right <= 370 and bottom <= 270
+        print("PASS installer artwork clear of all welcome text and controls")
         # Only built-in Installer actions can touch the computer.
         tables = {t for t, in query(db, "_Tables", "Name")}
         if "CustomAction" in tables:
@@ -156,6 +166,8 @@ def smoke(path, expected):
             os.environ.get("RUNNER_OS") != "Windows"):
         raise SystemExit("Use a fresh, GitHub-hosted Windows runner for --install")
     from startup_release import measure
+    from statistics import median
+    from urllib.request import urlopen
     appdata = Path(os.environ["LOCALAPPDATA"])
     home, profile = appdata / "Mochi Browser", appdata / "MochiBlood"
     start = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Mochi Browser.lnk"
@@ -197,6 +209,26 @@ def smoke(path, expected):
         run_installer(work, "remove", "/x", product)
         assert not any(p.exists() for p in (start, desktop, home))
         assert msi.MsiQueryProductStateW(product) == -1 and prefs.read_bytes() == sample
+        # Exercise an already shipped per-user package, pinned by digest.
+        shipped_version = "0.1.2"
+        shipped_product = "{" + identity("version", shipped_version) + "}"
+        assert shipped_product != product and msi.MsiQueryProductStateW(shipped_product) == -1
+        shipped = work / "Mochi-0.1.2-windows-x64.msi"
+        base = "https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0-preview.6/"
+        with urlopen(base+shipped.name, timeout=90) as response:
+            binary = response.read(6_181_823)
+        assert sha256(binary).hexdigest() == "1f1df4a93931a13772696bf3b20a6531a88b7639a54499c992bd8e57e4d0bd72"
+        shipped.write_bytes(binary)
+        run_installer(work, "published-0.1.2", "/i", shipped)
+        assert msi.MsiQueryProductStateW(shipped_product) == 5
+        assert start.is_file() and not desktop.exists() and prefs.read_bytes() == sample
+        run_installer(work, "upgrade-published", "/i", path)
+        assert msi.MsiQueryProductStateW(shipped_product) == -1
+        verify_installed(home, expected)
+        assert start.is_file() and not desktop.exists() and prefs.read_bytes() == sample
+        assert installed_property("VersionString") == VERSION
+        run_installer(work, "remove-upgrade", "/x", product)
+        assert not any(p.exists() for p in (start, desktop, home))
         run_installer(work, "clean-install", "/i", path)
         verify_installed(home, expected)
         assert start.is_file() and shortcut_target(start) == home/"Mochi.exe" and not desktop.exists()
@@ -207,7 +239,8 @@ def smoke(path, expected):
         assert installed_property("VersionString") == VERSION
         assert installed_property("AssignmentType") == "0"
         print("PASS start menu, opt-in desktop link, per-user Windows Installer registration")
-        print("PASS installed interactive home", measure(home/"Mochi.exe"))
+        times = [measure(home/"Mochi.exe")["interactive"] for _ in range(11)]
+        print("PASS installed interactive home", times, "median restart", median(times[1:]))
         run_installer(work, "uninstall", "/x", product)
         assert not any(p.exists() for p in (start, desktop, home))
         assert msi.MsiQueryProductStateW(product) == -1

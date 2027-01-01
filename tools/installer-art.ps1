@@ -6,10 +6,11 @@ $mark = Join-Path $Output 'mochi.ico'
 & "$PSScriptRoot\icon.ps1" -Path $mark
 $icon = [Drawing.Icon]::new($mark, 256, 256)
 
-function Write-MochiSetupArtwork([bool]$Banner, [string]$Filename) {
+function Write-MochiSetupArtwork([bool]$Banner, [string]$Filename, [bool]$SideOnly = $false) {
     $height = if ($Banner) { 58 } else { 312 }
     $width = if ($Banner) { 493 } else { 158 }
-    $bitmap = [Drawing.Bitmap]::new(493, $height, [Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    $canvasWidth = if ($SideOnly) { $width } else { 493 }
+    $bitmap = [Drawing.Bitmap]::new($canvasWidth, $height, [Drawing.Imaging.PixelFormat]::Format24bppRgb)
     $g = [Drawing.Graphics]::FromImage($bitmap)
     $area = [Drawing.Rectangle]::new(0, 0, $width, $height)
     $pearl = [Drawing.Color]::FromArgb(255,246,249)
@@ -54,6 +55,7 @@ function Write-MochiSetupArtwork([bool]$Banner, [string]$Filename) {
 try {
     Write-MochiSetupArtwork $true 'banner.bmp'
     Write-MochiSetupArtwork $false 'welcome.bmp'
+    Write-MochiSetupArtwork $false 'side.bmp' $true
 } finally {
     $icon.Dispose()
 }

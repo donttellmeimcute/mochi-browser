@@ -1,4 +1,4 @@
-# Mochi para Windows 0.1.2
+# Mochi para Windows 0.1.3
 
 Navegador experimental para Windows x64 con interfaz rosa, núcleo en [Blood](https://github.com/anomalyco/blood/releases/tag/v0.0.28) y páginas en Microsoft Edge WebView2. Mochi usa Blood para la gestión de la sesión, la barra de direcciones, el análisis de URL, el filtrado de red, los paneles y un lector de texto. El [port de Chromium](PORTING.md) es parcial. WebView2 sigue ejecutando Blink, V8 y la pila de red.
 
@@ -8,21 +8,21 @@ Navegador experimental para Windows x64 con interfaz rosa, núcleo en [Blood](ht
 
 ## Instalar y actualizar
 
-1. Cierra Mochi. Descarga el [instalador para Windows x64](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0-preview.6/Mochi-0.1.2-windows-x64.msi) y [comprueba su suma SHA-256](PLATAFORMAS.md#comprobar-la-descarga). El paquete es de prueba y carece de firma de distribución. Windows puede indicar que el editor es desconocido.
+1. Cierra Mochi. Descarga el [instalador para Windows x64](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0-preview.7/Mochi-0.1.3-windows-x64.msi) y [comprueba su suma SHA-256](PLATAFORMAS.md#comprobar-la-descarga). El paquete es de prueba y carece de firma de distribución. Windows puede indicar que el editor es desconocido.
 2. Abre el archivo `.msi`. El asistente comprueba que estén instalados .NET Framework 4.8 y [Microsoft Edge WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/). Si falta alguno, instálalo desde Microsoft y vuelve a abrir el MSI.
 3. Si quieres un acceso directo en el escritorio, marca la casilla. Pulsa **Instalar** y abre **Mochi Browser** desde el menú Inicio. La aplicación se instala para la cuenta actual en `%LOCALAPPDATA%\Mochi Browser`. El instalador no cambia el navegador predeterminado ni añade servicios o tareas de inicio.
 
-Las siguientes versiones del MSI reemplazan los archivos instalados. Si venías del ZIP, conserva tu carpeta portátil hasta comprobar la nueva instalación y usa el acceso del menú Inicio. Las dos ediciones comparten la carpeta de preferencias. Para reparar la instalación vuelve a abrir el mismo MSI. Para quitar la aplicación usa **Configuración de Windows → Aplicaciones → Aplicaciones instaladas → Mochi Browser → Desinstalar**. La desinstalación conserva la carpeta `%LOCALAPPDATA%\MochiBlood`, que incluye los favoritos, los ajustes y los archivos del motor.
+Si instalaste la 0.1.2, puedes abrir el nuevo MSI sin desinstalar la anterior. La 0.1.3 corrige la visibilidad de la casilla del escritorio. Si venías del ZIP, conserva tu carpeta portátil hasta comprobar la nueva instalación y usa el acceso del menú Inicio. Las dos ediciones comparten la carpeta de preferencias. Para reparar la instalación vuelve a abrir el mismo MSI. Para quitar la aplicación usa **Configuración de Windows → Aplicaciones → Aplicaciones instaladas → Mochi Browser → Desinstalar**. La desinstalación conserva la carpeta `%LOCALAPPDATA%\MochiBlood`, que incluye los favoritos, los ajustes y los archivos del motor.
 
-También puedes descargar el [ZIP portátil](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0-preview.6/Mochi-0.1.2-windows-x64.zip). Extrae la carpeta `Mochi` completa en una ubicación nueva, conserva los archivos juntos y ejecuta `Mochi.exe`. Evita descomprimir el ZIP encima de la aplicación instalada.
+También puedes descargar el [ZIP portátil](https://github.com/donttellmeimcute/mochi-browser/releases/download/v0.2.0-preview.7/Mochi-0.1.3-windows-x64.zip). Extrae la carpeta `Mochi` completa en una ubicación nueva, conserva los archivos juntos y ejecuta `Mochi.exe`. Evita descomprimir el ZIP encima de la aplicación instalada.
 
 ## Abrir el navegador
 
 La pantalla de inicio es local. WebView2 se inicia al abrir un sitio. Escribe una dirección o una búsqueda y pulsa Intro. Puedes elegir DuckDuckGo, Google o Brave Search en Ajustes. También puedes iniciar `Mochi.exe "https://www.twitch.tv/"`.
 
-Comprueba que al final de **Ajustes** se lea **Mochi 0.1.2**. Para Twitch activa **Bloquear anuncios** y **Filtrar en este sitio** en el escudo de la pestaña y recarga la página.
+Comprueba que al final de **Ajustes** se lea **Mochi 0.1.3**. Para Twitch activa **Bloquear anuncios** y **Filtrar en este sitio** en el escudo de la pestaña y recarga la página.
 
-En 0.1.2, Mochi prepara el índice del filtro mientras Windows crea la ventana. El núcleo de Blood procesa cada solicitud en el mismo hilo en el que se inició. La página de inicio espera a que el núcleo esté listo antes de abrir direcciones. Puedes medir el tiempo con [la prueba de arranque del ejecutable](../tests/startup_release.py).
+Desde 0.1.2, Mochi prepara el índice del filtro mientras Windows crea la ventana. El núcleo de Blood procesa cada solicitud en el mismo hilo en el que se inició. La página de inicio espera a que el núcleo esté listo antes de abrir direcciones. Puedes medir el tiempo con [la prueba de arranque del ejecutable](../tests/startup_release.py).
 
 ## Protección
 
