@@ -1,0 +1,136 @@
+{
+  "version": "0.1.3",
+  "tag": "v0.2.0-preview.7",
+  "source_commit": "40d99037ac0026c94aa469ecb8437e935522cf1a",
+  "architecture": "x64",
+  "measured_utc": "2027-01-01",
+  "unit": "ms",
+  "method": "Each sample is a separate process. Elapsed from before CreateProcess to the first interactive local home, including initial paint, using tests/startup_release.py. No external page is opened. The first sample in each series is reported separately. Caches were not explicitly flushed.",
+  "package_sha256": {
+    "Mochi-0.1.3-windows-x64.msi": "86e0a7a4d97e33b6b173208829d87e9141e46dddd9d8e9ce9ef2d4e66e953c59",
+    "Mochi-0.1.3-windows-x64.zip": "b8c39e51a7e1fe8ff6609578a703dea02b7ea0c4768aa419b60e1ccd480b0b15"
+  },
+  "executable_sha256": "cd8eea93cf4359260737b66c8361fe95ba0c1c52eb5e3a2261df41b49e6cc0b1",
+  "installed": {
+    "workflow": "https://github.com/donttellmeimcute/mochi-browser/actions/runs/53059408476",
+    "environment": "GitHub-hosted windows-2025, installed with per-user MSI",
+    "summary": {
+      "first_ms": 518.27,
+      "restarts": 10,
+      "restarts_below_500_ms": 10,
+      "median_restart_ms": 200.25,
+      "min_restart_ms": 195.74,
+      "max_restart_ms": 206.06
+    },
+    "interactive": [
+      518.27,
+      203.41,
+      201,
+      201.69,
+      199.5,
+      195.79,
+      196.28,
+      196.9,
+      203.12,
+      206.06,
+      195.74
+    ]
+  },
+  "portable": {
+    "environment": "Local Windows, extracted from the public ZIP, different machine from the installer test",
+    "summary": {
+      "first_ms": 4567.4,
+      "restarts": 20,
+      "restarts_below_500_ms": 20,
+      "median_restart_ms": 218.845,
+      "min_restart_ms": 210.13,
+      "max_restart_ms": 231.28
+    },
+    "samples": [
+      {
+        "main": 2073.67,
+        "interactive": 4567.4
+      },
+      {
+        "main": 50.4,
+        "interactive": 222.62
+      },
+      {
+        "main": 50.25,
+        "interactive": 210.13
+      },
+      {
+        "main": 57.88,
+        "interactive": 231.28
+      },
+      {
+        "main": 56.29,
+        "interactive": 221.85
+      },
+      {
+        "main": 50.55,
+        "interactive": 213.9
+      },
+      {
+        "main": 47.57,
+        "interactive": 211.34
+      },
+      {
+        "main": 50.08,
+        "interactive": 216.71
+      },
+      {
+        "main": 51.84,
+        "interactive": 213.86
+      },
+      {
+        "main": 51.55,
+        "interactive": 220.37
+      },
+      {
+        "main": 57.47,
+        "interactive": 221.04
+      },
+      {
+        "main": 51.16,
+        "interactive": 217.32
+      },
+      {
+        "main": 52.0,
+        "interactive": 211.24
+      },
+      {
+        "main": 52.18,
+        "interactive": 214.69
+      },
+      {
+        "main": 52.02,
+        "interactive": 214.96
+      },
+      {
+        "main": 51.46,
+        "interactive": 220.82
+      },
+      {
+        "main": 57.48,
+        "interactive": 220.7
+      },
+      {
+        "main": 56.51,
+        "interactive": 215.11
+      },
+      {
+        "main": 50.35,
+        "interactive": 221.25
+      },
+      {
+        "main": 50.68,
+        "interactive": 220.81
+      },
+      {
+        "main": 54.3,
+        "interactive": 220.99
+      }
+    ]
+  }
+}

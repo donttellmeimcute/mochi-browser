@@ -4,7 +4,9 @@
 
 El instalador de **Windows 0.1.3** muestra la casilla para crear el acceso del escritorio desde el primer momento. En 0.1.2 la ilustración podía taparla hasta que se pulsaba Tab. Para actualizar, cierra Mochi y abre el nuevo MSI. [Cómo instalar y actualizar](WINDOWS.md#instalar-y-actualizar).
 
-Los paquetes para los demás sistemas conservan los archivos de preview 6. Las pruebas de vídeo y arranque que siguen se hicieron el 31 de diciembre de 2026 en UTC. Se indica la versión que se midió en cada caso.
+Las descargas públicas de los demás sistemas conservan los archivos de preview 6. Para iPhone también se distribuyó la [beta privada 0.2.0 (6) en TestFlight](../platforms/apple/README.md#beta-privada-de-iphone). La descarga del simulador solo se ejecuta en un Mac con Apple Silicon.
+
+Las pruebas de vídeo se hicieron el 31 de diciembre de 2026 en UTC. Las mediciones de Windows 0.1.3 son del 1 de enero de 2027 en UTC.
 
 ## Twitch
 
@@ -54,7 +56,9 @@ La consulta web no pidió licencias, identificadores distintivos ni estado persi
 
 | Sistema | Primera apertura | Reaperturas | Hito observado |
 | --- | ---: | ---: | --- |
-| Windows x64 | 1.824 ms | 518 ms | Inicio dibujado y buscador interactivo |
+| Windows 0.1.3 · MSI en GitHub Actions | 518 ms | 200 ms | Inicio dibujado y buscador interactivo |
+| Windows 0.1.3 · ZIP en el equipo local | 4.567 ms | 219 ms | Inicio dibujado y buscador interactivo |
+| Windows 0.1.2 · compilación local | 1.824 ms | 518 ms | Inicio dibujado y buscador interactivo |
 | Mac Apple Silicon | 1.598 ms | 317 ms | Primera ventana |
 | Mac Intel | 1.672 ms | 400 ms | Primera ventana |
 | Ubuntu 24.04 x86-64 | 195 ms | 202 ms | Primer dibujo de GTK |
@@ -63,13 +67,15 @@ La consulta web no pidió licencias, identificadores distintivos ni estado persi
 | Android 14 emulado | 2.359 ms | 1.007 ms | Proceso nuevo, 120 ms al volver al proceso abierto |
 | Android 15 emulado | 3.312 ms | 1.275 ms | Proceso nuevo, 208 ms al volver al proceso abierto |
 
-Se muestran medianas después de la primera apertura. En la [serie de Windows](pruebas/inicio-012.json), 8 de las 20 aperturas tardaron menos de 500 ms. En otra prueba alternando ejecutables, la mediana de doce reaperturas bajó de 568,3 ms en 0.1.1 a 510,2 ms en 0.1.2. La prueba de inicio usa el ejecutable de distribución local. Las sesiones de vídeo usan la compilación de diagnóstico con los mismos scripts incorporados.
+La columna de reaperturas indica la mediana. Cada muestra inicia otro proceso. En la [serie de Windows 0.1.3](pruebas/inicio-windows-013.json), las diez reaperturas con el MSI y las veinte del ZIP tardaron menos de 500 ms. **La primera apertura superó el objetivo en ambos equipos.** La primera vez que se ejecutó el ZIP extraído, transcurrieron 2.074 ms hasta entrar en `Main`. El MSI y el ZIP contienen el mismo ejecutable y se midieron en equipos distintos. La diferencia entre tiempos no se puede atribuir al formato de distribución.
+
+En la [serie de Windows 0.1.2](pruebas/inicio-012.json), 8 de las 20 aperturas tardaron menos de 500 ms. En otra prueba alternando ejecutables, la mediana de doce reaperturas bajó de 568,3 ms en 0.1.1 a 510,2 ms en 0.1.2. Esas dos pruebas usaron ejecutables compilados localmente. Las sesiones de vídeo usan la compilación de diagnóstico con los mismos scripts incorporados.
 
 Las siete reaperturas de Mac quedaron por debajo de 500 ms en cada arquitectura. En Ubuntu las reglas tardaron 3.322 y 3.611 ms en estar listas la primera vez. En el simulador de iPhone la mediana de cinco mediciones de XCTest fue de 3.139 ms hasta el primer fotograma interactivo. Los equipos y los hitos difieren. Ningún tiempo incluye cargar una página externa. [Muestras de las demás plataformas](pruebas/inicio-preview-6.json).
 
 ## Compilaciones verificadas
 
-- El [flujo de Windows](https://github.com/donttellmeimcute/mochi-browser/actions/workflows/windows.yml) compara los archivos instalados con los del ZIP. Las pruebas en un equipo temporal de Windows incluyen el menú Inicio, el acceso opcional al escritorio, la actualización desde un paquete de ensayo, la reparación de una lista de filtros y la conservación de preferencias al desinstalar.
+- La [prueba del MSI 0.1.3](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53059408476) comprobó que los 90 archivos instalados coincidían con los del ZIP. Probó una instalación limpia, la actualización desde el MSI 0.1.2 publicado y desde un paquete de ensayo, el acceso de Inicio, la opción del escritorio, el rechazo de una versión anterior, la reparación de una lista y la conservación de preferencias al desinstalar.
 - [Mac Apple Silicon e iPhone](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53051926093) y [Mac Intel](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53053086866) probaron el paquete universal y el proyecto. El ZIP de macOS tiene firma local y carece de notarización. La [prueba de iPhone en Xcode](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53051938847) completó dos pruebas de interfaz y arranque. El proyecto público requiere configurar la firma para un teléfono.
 - [Android ARM64](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53051893653) usó el mismo APK en Android 11, 14 y 15. Para Android 15 se repitió la preparación del emulador. Pasaron 57 comprobaciones de permisos de vídeo y 72 de inicio de documento. En WebView 83 la protección gráfica empieza más tarde y puede ser parcial.
 - [Ubuntu en dos arquitecturas](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53051908766) y [prueba de instalación de los dos .deb](https://github.com/donttellmeimcute/mochi-browser/actions/runs/53052542660) comprobaron la revisión 0.2.0-2. La biblioteca y los recursos coinciden con los paquetes portátiles respectivos.

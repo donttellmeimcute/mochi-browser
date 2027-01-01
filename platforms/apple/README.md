@@ -6,6 +6,16 @@ El proyecto de Xcode usa el núcleo de Mochi en Blood y WebKit con un almacén w
 
 En Mac, AppKit muestra la primera pestaña vacía. Puedes escribir en la barra con ⌘L o usar el buscador y los accesos de inicio. Al abrir una página, otra pestaña o un panel, SwiftUI recibe la misma sesión y la conserva hasta el cierre. En iPhone toda la interfaz usa SwiftUI. En ambos sistemas, si escribes una dirección mientras se preparan los filtros, la página espera a que estén listos.
 
+## Beta privada de iPhone
+
+La versión **0.2.0 (6)** se distribuyó en una prueba interna de TestFlight para iPhone con iOS 17.4 o posterior. La invitación de Apple es personal. No hay un enlace público de inscripción.
+
+1. Instala [TestFlight](https://apps.apple.com/app/id899247664) en el iPhone.
+2. Abre el correo de invitación en ese teléfono y pulsa **Ver en TestFlight**.
+3. Acepta la invitación, pulsa **Instalar** y abre Mochi. Puedes enviar comentarios desde TestFlight.
+
+[Apple limita cada compilación a 90 días](https://testflight.apple.com/) desde la subida. TestFlight muestra el tiempo restante. Si tienes una invitación, puedes instalar la beta directamente en el teléfono sin usar Xcode. Las descargas públicas de GitHub para iOS son el proyecto y el paquete del simulador.
+
 ## Probar en Mac
 
 Para descargar la aplicación universal de prueba, el proyecto o la versión del simulador, abre [Mochi 0.2.0 preview 7 en GitHub](https://github.com/donttellmeimcute/mochi-browser/releases/tag/v0.2.0-preview.7). La aplicación universal del ZIP de macOS incluye código para Intel y Apple Silicon. Se firma localmente durante la compilación y carece de notarización de Apple. Si macOS impide abrirla, utiliza el proyecto de Xcode y tu propia firma. No es necesario reducir la seguridad del Mac.
@@ -18,7 +28,7 @@ Descomprime `Mochi-0.2.0-Xcode.zip` en una carpeta vacía y abre `Mochi.xcodepro
 - Para el simulador selecciona `MochiPhone` y un iPhone simulado en un Mac con Apple Silicon.
 - Para un iPhone físico selecciona `MochiPhone` y tu teléfono en Xcode. En **Signing & Capabilities** selecciona tu equipo de desarrollo, activa la gestión automática y elige un identificador de paquete único. Ejecuta el proyecto con el botón de reproducción de Xcode. Apple puede requerir que autorices el Mac y que actives el modo de desarrollador en el iPhone. La aplicación se firma con tu cuenta en el Mac.
 
-El ZIP del simulador incluye una aplicación ya compilada. Abre Simulator desde Xcode, inicia un iPhone con iOS 17.4 o posterior en un Mac con Apple Silicon y arrastra a su ventana la aplicación extraída. En un teléfono real usa el proyecto y tu firma de desarrollo.
+El ZIP del simulador incluye una aplicación ya compilada. Abre Simulator desde Xcode, inicia un iPhone con iOS 17.4 o posterior en un Mac con Apple Silicon y arrastra a su ventana la aplicación extraída. Para un teléfono real usa la invitación de TestFlight o el proyecto de Xcode con tu propia firma de desarrollo.
 
 ## Uso y privacidad
 
