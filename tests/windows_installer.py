@@ -79,16 +79,20 @@ def inspect(path, expected):
         dirs = {did: (par, name.split("|")[-1]) for did,par,name in
                 query(db, "Directory", "Directory", "Directory_Parent", "DefaultDir")}
         assert dirs["AppDir"] == ("LocalAppDataFolder", "Mochi Browser")
+        app_dirs = {"AppDir"}
         files = {}
         for cid, filename, size in query(db,"File","Component_","FileName","FileSize"):
             rel = PurePosixPath(filename.split("|")[-1])
             directory = components[cid][0]
             while directory != "AppDir":
+                app_dirs.add(directory)
                 directory, part = dirs[directory]
                 rel = PurePosixPath(part) / rel
             assert rel.as_posix() not in files
             files[rel.as_posix()] = int(size)
         assert files == expected, (set(files) ^ set(expected), "file or size mismatch")
+        cleanup = query(db, "RemoveFile", "DirProperty", "FileName", "InstallMode")
+        assert sorted(cleanup) == sorted((d, "", "2") for d in app_dirs), cleanup
         assert "Mochi.exe" in files and "mochi_core.dll" in files and "MochiQA.exe" not in files
         shortcuts = query(db, "Shortcut", "Directory_", "Target", "WkDir")
         assert sorted(shortcuts) == [(d, "[AppDir]Mochi.exe", "AppDir")
@@ -189,14 +193,20 @@ def smoke(path, expected):
         fixture.mkdir()
         (fixture/"Mochi.exe").write_bytes(b"Mochi upgrade fixture")
         (fixture/"obsolete.txt").write_bytes(b"old")
-        build_msi(fixture, {"Mochi.exe","obsolete.txt"}, work, previous)
+        nested = Path("OldAssets/themes/old.txt")
+        (fixture/nested).parent.mkdir(parents=True)
+        (fixture/nested).write_bytes(b"obsolete theme")
+        build_msi(fixture, {"Mochi.exe", "obsolete.txt", nested.as_posix()}, work, previous)
         prior = work / f"Mochi-{previous}-windows-x64.msi"
         run_installer(work, "prior", "/i", prior, "MOCHI_DESKTOP=1")
         assert (home/"obsolete.txt").exists() and start.is_file() and desktop.is_file()
+        assert (home/nested).read_bytes() == b"obsolete theme"
         run_installer(work, "upgrade", "/i", path)
         verify_installed(home, expected)
         assert msi.MsiQueryProductStateW(former) == -1
         assert not (home/"obsolete.txt").exists() and prefs.read_bytes() == sample
+        assert not (home/"OldAssets").exists()
+        print("PASS old nested folders removed on upgrade")
         assert all(shortcut_target(shortcut) == home/"Mochi.exe" for shortcut in (start, desktop))
         print("PASS old files removed, both shortcuts point to Mochi and preferences preserved")
         run_installer(work, "reject-downgrade", "/i", prior, expected=1603)

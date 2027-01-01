@@ -27,6 +27,8 @@ __pycache__/
 *.pfx
 *.pem
 *.key
+*.dpapi
+*.csr
 *.cer
 *.certSigningRequest
 *.xcarchive/

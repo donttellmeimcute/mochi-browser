@@ -83,8 +83,15 @@ def payload(app, names, folder):
         components.append(component)
     # Windows Installer removes only empty product directories. Never enumerate
     # or remove anything under the separate MochiBlood user profile.
-    for i, (path, node) in enumerate(directories.items()):
-        ET.SubElement(node.find("Component"), "RemoveFolder", Id="Empty"+str(i), On="uninstall")
+    for i, node in enumerate(directories.values()):
+        owner = node.find("Component")
+        if owner is None:
+            # An intermediate directory may contain only subdirectories. All
+            # files belong to the same required feature, so a descendant can
+            # own the cleanup rule if the target directory is explicit.
+            owner = node.find(".//Component")
+        ET.SubElement(owner, "RemoveFolder", Id="Empty"+str(i),
+                      Directory=node.get("Id", "AppDir"), On="uninstall")
     ET.ElementTree(include).write(folder / "files.wxi", encoding="utf-8", xml_declaration=True)
     refs = ET.Element("Include", xmlns="http://schemas.microsoft.com/wix/2006/wi")
     for c in components:
